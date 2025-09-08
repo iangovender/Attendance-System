@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h2>Student Dashboard</h2>
+        <div class="card mt-4">
+            <div class="card-header">
+                <h4>Welcome, {{ current_user.full_name }}</h4>
+            </div>
+            <div class="card-body">
+                <p>You are logged in as a student.</p>
+                <div class="row mt-4">
+                    <div class="col-md-4">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h5 class="card-title">My Modules</h5>
+                                <p class="card-text">View your enrolled modules</p>
+                                <a href="#" class="btn btn-primary">View Modules</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h5 class="card-title">My Attendance</h5>
+                                <p class="card-text">View your attendance records</p>
+                                <a href="#" class="btn btn-primary">View Attendance</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h5 class="card-title">My Profile</h5>
+                                <p class="card-text">Manage your profile information</p>
+                                <a href="{{ url_for('profile') }}" class="btn btn-primary">View Profile</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
