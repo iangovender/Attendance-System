@@ -1,6 +1,7 @@
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
 import enum
+from flask_login import UserMixin
 
 db = SQLAlchemy()
 
@@ -18,7 +19,7 @@ class AttendanceStatus(enum.Enum):
     present = 'present'
     absent = 'absent'
 
-class User(db.Model):
+class User(db.Model, UserMixin):
     __tablename__ = 'users'
     user_id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     username = db.Column(db.String(50), unique=True, nullable=True)  # Nullable for students
@@ -36,6 +37,10 @@ class User(db.Model):
     classes = db.relationship('ClassSession', back_populates='lecturer')  
     attendance_records = db.relationship('Attendance', back_populates='student')
     facial_data = db.relationship('FacialData', back_populates='student')
+
+    # Override get_id() method to return user_id instead of id
+    def get_id(self):
+        return str(self.user_id)
 
     def __repr__(self):
         return f'<User {self.full_name} - {self.role}>'
