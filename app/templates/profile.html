@@ -102,53 +102,8 @@
                 {% endif %}
                     
                     <div class="row">
-                        <!-- Webcam Capture Option -->
-                        <div class="col-md-6 mb-3">
-                            <div class="card h-100 border-primary">
-                                <div class="card-body text-center">
-                                    <i class="bi bi-camera-video display-4 text-primary mb-3"></i>
-                                    <h5 class="card-title">Webcam Capture</h5>
-                                    <p class="card-text">Use your webcam to capture a live photo with our advanced face detection system</p>
-                                    
-                                    <!-- Webcam preview area -->
-                                    <div id="webcamPreview" class="mb-3" style="display: none;">
-                                        <div class="position-relative d-inline-block">
-                                            <img id="webcamImage" src="" alt="Captured Image" class="img-thumbnail" style="max-width: 150px; max-height: 150px;">
-                                            <button type="button" class="btn btn-danger btn-sm position-absolute top-0 start-100 translate-middle rounded-circle" onclick="removeWebcamImage()" style="z-index: 10;">
-                                                <i class="bi bi-x"></i>
-                                            </button>
-                                        </div>
-                                        <div class="mt-2">
-                                            <small class="text-success"><i class="bi bi-check-circle"></i> Image ready for upload</small>
-                                        </div>
-                                        <div class="mt-2">
-                                            <button type="button" class="btn btn-primary btn-sm me-2" onclick="retakeWebcamImage()">
-                                                <i class="bi bi-arrow-clockwise"></i> Retake
-                                            </button>
-                                            <button type="button" class="btn btn-info btn-sm me-2" onclick="viewWebcamImage()">
-                                                <i class="bi bi-eye"></i> View Full Size
-                                            </button>
-                                            <form method="POST" action="{{ url_for('capture_face_route') }}" style="display: inline;">
-                                                <button type="submit" class="btn btn-success btn-sm">
-                                                    <i class="bi bi-check"></i> Confirm Upload
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </div>
-                                    
-                                    <div id="webcamButtons">
-                                        <form method="POST" action="{{ url_for('capture_face_route') }}" id="webcamCaptureForm">
-                                            <button type="submit" class="btn btn-primary btn-lg">
-                                                <i class="bi bi-camera"></i> Start Face Scan
-                                            </button>
-                                        </form>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        
                         <!-- File Upload Option -->
-                        <div class="col-md-6 mb-3">
+                        <div class="col-md-12 mb-3">
                             <div class="card h-100 border-secondary">
                                 <div class="card-body text-center">
                                     <i class="bi bi-cloud-upload display-4 text-secondary mb-3"></i>
@@ -225,7 +180,6 @@
     </div>
 </div>
 
-
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
     // Image preview function for file upload
@@ -248,60 +202,7 @@
         document.getElementById('imagePreview').style.display = 'none';
     }
 
-    // Remove webcam captured image preview
-    function removeWebcamImage() {
-        document.getElementById('webcamPreview').style.display = 'none';
-        document.getElementById('webcamButtons').style.display = 'block';
-    }
-
-    // Retake webcam image
-    function retakeWebcamImage() {
-        removeWebcamImage();
-    }
-
-    // View webcam image in modal
-    function viewWebcamImage() {
-        const webcamImg = document.getElementById('webcamImage');
-        const modalImg = document.getElementById('faceImage');
-        const modalTitle = document.getElementById('modalTitle');
-        
-        if (webcamImg.src) {
-            modalImg.src = webcamImg.src;
-            modalTitle.textContent = 'Captured Image Preview';
-            
-            // Show modal
-            const modal = new bootstrap.Modal(document.getElementById('faceModal'));
-            modal.show();
-        }
-    }
-
     document.addEventListener('DOMContentLoaded', function() {
-        const alerts = document.querySelectorAll('.alert-success');
-        alerts.forEach(alert => {
-            if (alert.textContent.includes('captured successfully') || alert.textContent.includes('Facial data saved successfully')) {
-                // Show webcam preview area
-                const webcamPreview = document.getElementById('webcamPreview');
-                const webcamImage = document.getElementById('webcamImage');
-                const webcamButtons = document.getElementById('webcamButtons');
-                
-                if (webcamPreview && webcamImage && webcamButtons) {
-                    // Fetch and display the captured image
-                    fetch('/get_face_image/{{ current_user.user_id }}?' + new Date().getTime())
-                        .then(response => response.json())
-                        .then(data => {
-                            if (data.image) {
-                                webcamImage.src = data.image;
-                                webcamPreview.style.display = 'block';
-                                webcamButtons.style.display = 'none';
-                            }
-                        })
-                        .catch(error => {
-                            console.log('Could not load webcam preview:', error);
-                        });
-                }
-            }
-        });
-
         const faceModal = document.getElementById('faceModal');
         
         if (faceModal) {
@@ -377,17 +278,12 @@
         transition: box-shadow 0.15s ease-in-out;
     }
     
-    .border-primary:hover {
-        border-color: #0d6efd !important;
-        box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
-    }
-    
     .border-secondary:hover {
         border-color: #6c757d !important;
         box-shadow: 0 0 0 0.2rem rgba(108, 117, 125, 0.25);
     }
     
-    #imagePreview, #webcamPreview {
+    #imagePreview {
         border: 2px dashed #dee2e6;
         border-radius: 8px;
         padding: 10px;
