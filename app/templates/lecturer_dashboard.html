@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h2>Lecturer Dashboard</h2>
+        <div class="card mt-4">
+            <div class="card-header">
+                <h4>Welcome, {{ current_user.full_name }}</h4>
+            </div>
+            <div class="card-body">
+                <p>You are logged in as a lecturer.</p>
+                <div class="row mt-4">
+                    <div class="col-md-4">
+                        <div class="card text-center bg-primary text-white">
+                            <div class="card-body">
+                                <h5 class="card-title">Total Classes</h5>
+                                <h1>{{ total_classes }}</h1>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card text-center bg-success text-white">
+                            <div class="card-body">
+                                <h5 class="card-title">Total Students</h5>
+                                <h1>{{ total_students }}</h1>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card text-center bg-info text-white">
+                            <div class="card-body">
+                                <h5 class="card-title">Average Attendance</h5>
+                                <h1>{{ avg_attendance }}%</h1>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row mt-4">
+                    <div class="col-md-4">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h5 class="card-title">View Attendance</h5>
+                                <p class="card-text">View attendance by class or student</p>
+                                <a href="{{ url_for('lecturer_view_attendance') }}" class="btn btn-primary">Go to Attendance</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h5 class="card-title">Allocate Marks</h5>
+                                <p class="card-text">Calculate attendance-based marks</p>
+                                <a href="{{ url_for('lecturer_allocate_marks') }}" class="btn btn-primary">Allocate Marks</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h5 class="card-title">Calendar View</h5>
+                                <p class="card-text">View scheduled classes on a calendar</p>
+                                <a href="{{ url_for('lecturer_calendar') }}" class="btn btn-primary">View Calendar</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
