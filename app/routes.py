@@ -43,6 +43,9 @@ from sqlalchemy import case, and_, or_, func
 from .models import ClassType
  
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
 >>>>>>> Stashed changes
 =======
 >>>>>>> Stashed changes
@@ -859,6 +862,9 @@ def admin_analytics():
     return render_template('admin_analytics.html', total_students=total_students, total_lecturers=total_lecturers,
                            total_classes=total_classes, avg_attendance=avg_attendance, trends=trends)
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
 >>>>>>> Stashed changes
 =======
 >>>>>>> Stashed changes
