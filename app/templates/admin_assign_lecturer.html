@@ -3,14 +3,10 @@
 {% block content %}
 <h1>Assign Lecturer to {{ module.module_name }}</h1>
 <form method="POST">
+    {{ form.hidden_tag() }}
     <div class="form-group">
-        <label for="lecturer_id">Lecturer</label>
-        <select name="lecturer_id" class="form-control">
-            {% for choice in form.choices %}
-            <option value="{{ choice[0] }}">{{ choice[1] }}</option>
-            {% endfor %}
-        </select>
+        {{ form.lecturer_id.label }} {{ form.lecturer_id(class="form-control") }}
     </div>
-    <button type="submit" class="btn btn-primary">Assign</button>
+    {{ form.submit(class="btn btn-primary") }}
 </form>
 {% endblock %}

@@ -1,30 +1,63 @@
 {% extends "base.html" %}
-{% block title %}Add User{% endblock %}
+{% block title %}Manage Users{% endblock %}
 {% block content %}
-<h1>Add User</h1>
-<form method="POST">
-    {{ form.hidden_tag() }}
-    <div class="form-group">
-        {{ form.full_name.label }} {{ form.full_name(class="form-control") }}
-    </div>
-    <div class="form-group">
-        {{ form.email.label }} {{ form.email(class="form-control") }}
-    </div>
-    <div class="form-group">
-        {{ form.role.label }} {{ form.role(class="form-control") }}
-    </div>
-    <div class="form-group">
-        {{ form.student_number.label }} {{ form.student_number(class="form-control") }}
-    </div>
-    <div class="form-group">
-        {{ form.username.label }} {{ form.username(class="form-control") }}
-    </div>
-    <div class="form-group">
-        {{ form.password.label }} {{ form.password(class="form-control") }}
-    </div>
-    <div class="form-group">
-        {{ form.confirm_password.label }} {{ form.confirm_password(class="form-control") }}
-    </div>
-    {{ form.submit(class="btn btn-primary") }}
-</form>
-{% endblock %} 
+<h1>Manage Users</h1>
+<a href="{{ url_for('admin_add_user') }}" class="btn btn-primary">Add User</a>
+<a href="{{ url_for('admin_bulk_import') }}" class="btn btn-secondary">Bulk Import</a>
+<h2>Students</h2>
+<table class="table">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Student Number</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for student in students %}
+        <tr>
+            <td>{{ student.full_name }}</td>
+            <td>{{ student.email }}</td>
+            <td>{{ student.student_number }}</td>
+            <td>
+                <a href="{{ url_for('admin_edit_user', user_id=student.user_id) }}" class="btn btn-sm btn-info">Edit</a>
+                <form method="POST" action="{{ url_for('admin_delete_user', user_id=student.user_id) }}" style="display:inline;">
+                    <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure?');">Delete</button>
+                </form>
+                <a href="{{ url_for('admin_reset_password', user_id=student.user_id) }}" class="btn btn-sm btn-warning">Reset Password</a>
+                <a href="{{ url_for('admin_enroll_student_in_modules', student_id=student.user_id) }}" class="btn btn-sm btn-secondary">Enroll in Modules</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<h2>Lecturers</h2>
+<table class="table">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Username</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for lecturer in lecturers %}
+        <tr>
+            <td>{{ lecturer.full_name }}</td>
+            <td>{{ lecturer.email }}</td>
+            <td>{{ lecturer.username }}</td>
+            <td>
+                <a href="{{ url_for('admin_edit_user', user_id=lecturer.user_id) }}" class="btn btn-sm btn-info">Edit</a>
+                <form method="POST" action="{{ url_for('admin_delete_user', user_id=lecturer.user_id) }}" style="display:inline;">
+                    <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure?');">Delete</button>
+                </form>
+                <a href="{{ url_for('admin_reset_password', user_id=lecturer.user_id) }}" class="btn btn-sm btn-warning">Reset Password</a>
+                <a href="{{ url_for('admin_assign_modules_to_lecturer', lecturer_id=lecturer.user_id) }}" class="btn btn-sm btn-secondary">Assign Modules</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

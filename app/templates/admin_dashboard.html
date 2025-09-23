@@ -1,14 +1,142 @@
 {% extends "base.html" %}
 {% block title %}Admin Dashboard{% endblock %}
 {% block content %}
-<h1>Admin Dashboard</h1>
-<ul>
-    <li><a href="{{ url_for('admin_list_users') }}">Manage Users (Students & Lecturers)</a></li>
-    <li><a href="{{ url_for('admin_list_modules') }}">Manage Modules</a></li>
-    <li><a href="{{ url_for('admin_list_classes') }}">Manage Classes & Schedules</a></li>
-    <li><a href="{{ url_for('admin_enroll_students') }}">Enroll Students in Modules</a></li>
-    <li><a href="{{ url_for('admin_view_attendance') }}">View All Attendance Records</a></li>
-    <li><a href="{{ url_for('admin_generate_report') }}">Generate Attendance Reports</a></li>
-    <li><a href="{{ url_for('admin_analytics') }}">System Analytics</a></li>
-</ul>
+<div class="text-center mb-5">
+    <h1 class="display-4 text-primary">Admin Dashboard</h1>
+    <p class="lead">Manage your attendance system efficiently</p>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card card-custom">
+            <div class="card-header card-header-custom text-center">
+                <h3 class="mb-0">Quick Actions</h3>
+            </div>
+            <div class="card-body p-4">
+                <!-- Vertical Button Group -->
+                <div class="btn-vertical-group">
+                    <a href="{{ url_for('admin_list_users') }}" class="btn btn-primary-custom">
+                        👥 Manage Users
+                    </a>
+                    
+                    <a href="{{ url_for('admin_list_modules') }}" class="btn btn-primary-custom">
+                        📚 Manage Modules
+                    </a>
+                    
+                    <a href="{{ url_for('admin_list_classes') }}" class="btn btn-primary-custom">
+                        🏫 Manage Classes
+                    </a>
+                    
+                    <a href="{{ url_for('admin_view_attendance') }}" class="btn btn-primary-custom">
+                        📊 View Attendance
+                    </a>
+                    
+                    <a href="{{ url_for('admin_generate_report') }}" class="btn btn-primary-custom">
+                        📈 Generate Reports
+                    </a>
+                    
+                    <a href="{{ url_for('admin_analytics') }}" class="btn btn-primary-custom">
+                        📊 System Analytics
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mt-5">
+    <div class="col-md-4">
+        <div class="card card-custom text-center">
+            <div class="card-body">
+                <h3 class="text-primary">{{ total_students|default(0) }}</h3>
+                <p class="text-muted">Total Students</p>
+                <div class="progress" style="height: 8px;">
+                    <div class="progress-bar bg-primary" style="width: 100%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card card-custom text-center">
+            <div class="card-body">
+                <h3 class="text-success">{{ total_lecturers|default(0) }}</h3>
+                <p class="text-muted">Total Lecturers</p>
+                <div class="progress" style="height: 8px;">
+                    <div class="progress-bar bg-success" style="width: 100%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card card-custom text-center">
+            <div class="card-body">
+                <h3 class="text-info">{{ total_classes|default(0) }}</h3>
+                <p class="text-muted">Total Classes</p>
+                <div class="progress" style="height: 8px;">
+                    <div class="progress-bar bg-info" style="width: 100%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activity -->
+<div class="row mt-5">
+    <div class="col-12">
+        <div class="card card-custom">
+            <div class="card-header card-header-custom">
+                <h4 class="mb-0">📋 Recent Activity</h4>
+            </div>
+            <div class="card-body">
+                <div class="list-group">
+                    <div class="list-group-item border-0">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">System Overview</h6>
+                            <small>Just now</small>
+                        </div>
+                        <p class="mb-1">Welcome to your admin dashboard. Here you can manage all aspects of the attendance system.</p>
+                    </div>
+                    <div class="list-group-item border-0">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">Quick Tips</h6>
+                            <small>Today</small>
+                        </div>
+                        <p class="mb-1">Use the vertical buttons above to navigate quickly between different management sections.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .btn-vertical-group .btn {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        text-decoration: none;
+        font-size: 1.1rem;
+        padding: 15px 25px;
+        margin: 8px 0;
+        border-radius: 12px;
+        transition: all 0.3s ease;
+        background: linear-gradient(135deg, #1976d2 0%, #42a5f5 100%);
+        color: white;
+        border: none;
+        box-shadow: 0 4px 15px rgba(25, 118, 210, 0.2);
+    }
+    
+    .btn-vertical-group .btn:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 25px rgba(25, 118, 210, 0.3);
+        color: white;
+    }
+    
+    .btn-vertical-group .btn:active {
+        transform: translateY(-1px);
+    }
+</style>
 {% endblock %} 

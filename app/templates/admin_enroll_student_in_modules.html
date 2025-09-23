@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Enroll Student in Modules{% endblock %}
+{% block content %}
+<h1>Enroll {{ student.full_name }} in Modules</h1>
+{{ form.hidden_tag() }}
+    
+        {{ form.modules.label }}
+        {{ form.modules(class="form-control", multiple="multiple", size=10, **{'data-existing': existing_modules | tojson }) }}
+    
+    {{ form.submit(class="btn btn-primary") }}
+
+<script>
+    var select = document.querySelector('select[name="modules"]');
+    var existing = JSON.parse(select.dataset.existing);
+    for (var option of select.options) {
+        if (existing.includes(option.value)) {
+            option.selected = true;
+        }
+    }
+</script>
+{% endblock %}
