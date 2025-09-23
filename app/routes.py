@@ -42,6 +42,9 @@ from sqlalchemy import case, and_, or_, func
 
 from .models import ClassType
  
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
 >>>>>>> Stashed changes
 
 # Get the absolute path to the facial_data folder
@@ -855,4 +858,7 @@ def admin_analytics():
     ).join(Attendance.class_session).group_by('year', 'month').all()
     return render_template('admin_analytics.html', total_students=total_students, total_lecturers=total_lecturers,
                            total_classes=total_classes, avg_attendance=avg_attendance, trends=trends)
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
 >>>>>>> Stashed changes

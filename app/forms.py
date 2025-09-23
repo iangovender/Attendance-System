@@ -168,4 +168,7 @@ class ReportForm(FlaskForm):
 
 
 
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
 >>>>>>> Stashed changes
