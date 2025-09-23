@@ -1,12 +1,8 @@
 from flask_wtf import FlaskForm
-from wtforms import StringField, PasswordField, SelectField, SubmitField
-from wtforms.validators import DataRequired, Email, Length, EqualTo, Optional
+from wtforms import StringField, PasswordField, SelectField, SubmitField, DateField, TextAreaField, TimeField
+from wtforms.validators import DataRequired, Email, Length, EqualTo, Optional, ValidationError
 from flask_wtf.file import FileField, FileAllowed
-from app.models import Role
-from wtforms import TextAreaField, TimeField, IntegerField, FileField
-from wtforms.validators import ValidationError
-from app.models import User, Module, ClassSession, ClassType
-
+from app.models import Role, User, Module, ClassType
 
 class LoginForm(FlaskForm):
     email = StringField('Email', validators=[DataRequired(), Email()])
@@ -37,9 +33,6 @@ class FacialDataForm(FlaskForm):
     face_image = FileField('Upload Face Image', validators=[
         FileAllowed(['jpg', 'png', 'jpeg'], 'Images only!')
     ])
-<<<<<<< Updated upstream
-    submit = SubmitField('Upload Image')
-=======
     submit = SubmitField('Upload Image')
 
 class AttendanceFilterForm(FlaskForm):
@@ -53,7 +46,6 @@ class MarksForm(FlaskForm):
     module_id = SelectField('Module', coerce=int, validators=[DataRequired()])
     submit = SubmitField('Calculate Marks')
 
-
 class AdminAddUserForm(FlaskForm):
     full_name = StringField('Full Name', validators=[DataRequired(), Length(min=2, max=100)])
     email = StringField('Email', validators=[DataRequired(), Email()])
@@ -63,7 +55,7 @@ class AdminAddUserForm(FlaskForm):
     username = StringField('Username (for lecturers only)', validators=[Optional(), Length(min=3, max=50)])
     password = PasswordField('Password', validators=[DataRequired(), Length(min=6)])
     confirm_password = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password')])
-    submit = SubmitField('Add User')  
+    submit = SubmitField('Add User')
 
     def validate_email(self, email):
         user = User.query.filter_by(email=email.data).first()
@@ -90,8 +82,7 @@ class AdminAddUserForm(FlaskForm):
                 raise ValidationError('Username already exists.')
         else:
             if username.data:
-                raise ValidationError('Username should only be provided for lecturers.')   
-
+                raise ValidationError('Username should only be provided for lecturers.')
 
 class AdminEditUserForm(FlaskForm):
     full_name = StringField('Full Name', validators=[DataRequired(), Length(min=2, max=100)])
@@ -107,7 +98,7 @@ class AdminResetPasswordForm(FlaskForm):
 
 class BulkImportForm(FlaskForm):
     file = FileField('Upload CSV File', validators=[DataRequired(), FileAllowed(['csv'], 'CSV files only!')])
-    submit = SubmitField('Import Users')  
+    submit = SubmitField('Import Users')
 
 class AddModuleForm(FlaskForm):
     module_code = StringField('Module Code', validators=[DataRequired(), Length(min=3, max=20)])
@@ -148,7 +139,7 @@ class EditClassForm(FlaskForm):
 
 class EnrollStudentsForm(FlaskForm):
     module_id = SelectField('Module', coerce=int, validators=[DataRequired()])
-    student_ids = SelectField('Students', coerce=int, validators=[DataRequired()], multiple=True)  # Use multiple for bulk
+    student_ids = SelectField('Students', coerce=int, validators=[Optional()])
     submit = SubmitField('Enroll Students')
 
 class AdminAttendanceFilterForm(FlaskForm):
@@ -166,12 +157,14 @@ class ReportForm(FlaskForm):
     date_to = DateField('To Date', validators=[Optional()])
     submit = SubmitField('Generate Report')
 
+class AssignLecturerForm(FlaskForm):
+    lecturer_id = SelectField('Lecturer', coerce=int, validators=[DataRequired()])
+    submit = SubmitField('Assign Lecturer')
 
+class AssignModulesForm(FlaskForm):
+    modules = SelectField('Modules', coerce=int, validators=[Optional()])
+    submit = SubmitField('Assign Modules')
 
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
->>>>>>> Stashed changes
-=======
->>>>>>> Stashed changes
-=======
->>>>>>> Stashed changes
+class EnrollModulesForm(FlaskForm):
+    modules = SelectField('Modules', coerce=int, validators=[Optional()])
+    submit = SubmitField('Enroll')

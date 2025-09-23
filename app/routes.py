@@ -1,54 +1,23 @@
-from flask import jsonify, render_template, redirect, url_for, flash, request, send_file
+from flask import jsonify, render_template, redirect, url_for, flash, request, send_file, make_response
+import pandas as pd
 from app import app, db
-from app.models import User, Role, FacialData
-from app.forms import LoginForm, SignupForm, ProfileForm
+from app.models import ClassType, User, Role, FacialData, ClassSession, Module, Attendance, AttendanceStatus, Assignment, Enrollment
+from app.forms import LoginForm, SignupForm, ProfileForm, AttendanceFilterForm, MarksForm, AdminAddUserForm, AdminEditUserForm, AdminResetPasswordForm, BulkImportForm, AddModuleForm, EditModuleForm, AddClassForm, EditClassForm, EnrollStudentsForm, AdminAttendanceFilterForm, ReportForm, AssignLecturerForm, AssignModulesForm, EnrollModulesForm
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 import os
 from werkzeug.utils import secure_filename
 from app.facial_recognition import capture_face, verify_face
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 from config import Config
 import base64
-<<<<<<< Updated upstream
-=======
-from sqlalchemy import func, extract
+from sqlalchemy import case, func, extract
 import calendar
 from collections import defaultdict
 import io
 import csv
-from flask import render_template, request, flash, redirect, url_for, jsonify
-from flask_login import login_required, current_user
-from .models import User, Role, ClassSession, Module, Enrollment, Attendance, FacialData, Assignment, db
-
-
-from datetime import datetime
-import os
 import json
-# ... existing imports ...
-
-from app.forms import (AdminAddUserForm, AdminEditUserForm, AdminResetPasswordForm, BulkImportForm,
-                       AddModuleForm, EditModuleForm, AddClassForm, EditClassForm, EnrollStudentsForm,
-                       AdminAttendanceFilterForm, ReportForm)
-import pandas as pd  # For bulk CSV import
 from sqlalchemy.exc import IntegrityError
-from wtforms import Form, SelectField, validators
-# or if you need specific validators:
-from wtforms.validators import DataRequired, Length, Email
-from wtforms import SelectField, StringField, SubmitField
-from wtforms.validators import DataRequired, Length, Email
-from sqlalchemy import case, and_, or_, func
-# Import it from your models file
-
-from .models import ClassType
- 
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
->>>>>>> Stashed changes
-=======
->>>>>>> Stashed changes
-=======
->>>>>>> Stashed changes
 
 # Get the absolute path to the facial_data folder
 BASE_DIR = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
@@ -281,13 +250,25 @@ def logout():
     flash('You have been logged out.', 'info')
     return redirect(url_for('home'))
 
+# UPDATED ADMIN DASHBOARD ROUTE WITH STATISTICS
 @app.route('/admin/dashboard')
 @login_required
 def admin_dashboard():
     if current_user.role != Role.admin:
         flash('Access denied. Admin privileges required.', 'danger')
         return redirect(url_for('home'))
-    return render_template('admin_dashboard.html')
+    
+    # Calculate stats for the dashboard
+    total_students = User.query.filter_by(role=Role.student).count()
+    total_lecturers = User.query.filter_by(role=Role.lecturer).count()
+    total_classes = ClassSession.query.count()
+    total_modules = Module.query.count()
+    
+    return render_template('admin_dashboard.html', 
+                         total_students=total_students,
+                         total_lecturers=total_lecturers,
+                         total_classes=total_classes,
+                         total_modules=total_modules)
 
 @app.route('/lecturer/dashboard')
 @login_required
@@ -295,7 +276,27 @@ def lecturer_dashboard():
     if current_user.role != Role.lecturer:
         flash('Access denied. Lecturer privileges required.', 'danger')
         return redirect(url_for('home'))
-    return render_template('lecturer_dashboard.html')
+    
+    # Calculate stats
+    total_classes = ClassSession.query.filter_by(lecturer_id=current_user.user_id).count()
+    
+    # Total unique students
+    module_ids = [a.module_id for a in Assignment.query.filter_by(lecturer_id=current_user.user_id).all()]
+    total_students = db.session.query(func.count(func.distinct(User.user_id))).join(Enrollment).filter(
+        Enrollment.module_id.in_(module_ids), User.role == Role.student
+    ).scalar()
+    
+    # Average attendance
+    class_ids = [c.class_id for c in ClassSession.query.filter_by(lecturer_id=current_user.user_id).all()]
+    total_possible = db.session.query(func.count(Attendance.attendance_id)).filter(
+        Attendance.class_id.in_(class_ids)
+    ).scalar()
+    total_present = db.session.query(func.count(Attendance.attendance_id)).filter(
+        Attendance.class_id.in_(class_ids), Attendance.attendance_status == AttendanceStatus.present
+    ).scalar()
+    avg_attendance = round((total_present / total_possible * 100) if total_possible > 0 else 0, 2)
+    
+    return render_template('lecturer_dashboard.html', total_classes=total_classes, total_students=total_students, avg_attendance=avg_attendance)
 
 @app.route('/student/dashboard')
 @login_required
@@ -328,9 +329,6 @@ def profile():
         if current_user.role == Role.student:
             form.student_number.data = current_user.student_number
     
-<<<<<<< Updated upstream
-    return render_template('profile.html', form=form)
-=======
     return render_template('profile.html', form=form)
 
 @app.route('/lecturer/view_attendance', methods=['GET', 'POST'])
@@ -351,14 +349,17 @@ def lecturer_view_attendance():
         # Apply filters without redundant joins
         if form.class_id.data != 0:
             query = query.filter(Attendance.class_id == form.class_id.data)
+        
         if form.student_number.data:
-            student = User.query.filter_by(student_number=form.student_number.data, role=Role.student).first()
+            student = User.query.filter_by(student_number=form.student_number.data).first()
             if student:
                 query = query.filter(Attendance.student_id == student.user_id)
             else:
                 flash('Student not found.', 'warning')
+        
         if form.date_from.data:
             query = query.filter(ClassSession.class_date >= form.date_from.data)
+        
         if form.date_to.data:
             query = query.filter(ClassSession.class_date <= form.date_to.data)
         
@@ -453,19 +454,24 @@ def lecturer_calendar():
                            classes_by_day=classes_by_day, prev_month=prev_month, prev_year=prev_year,
                            next_month=next_month, next_year=next_year)
 
-
-# ... existing routes ...
-
 # Admin User Management
 @app.route('/admin/users', methods=['GET'])
 @login_required
 def admin_list_users():
+    print("DEBUG: admin_list_users route accessed")  # Debug line
     if current_user.role != Role.admin:
         flash('Access denied. Admin privileges required.', 'danger')
         return redirect(url_for('home'))
-    students = User.query.filter_by(role=Role.student).all()
-    lecturers = User.query.filter_by(role=Role.lecturer).all()
-    return render_template('admin_users.html', students=students, lecturers=lecturers)
+    
+    try:
+        students = User.query.filter_by(role=Role.student).all()
+        lecturers = User.query.filter_by(role=Role.lecturer).all()
+        print(f"DEBUG: Found {len(students)} students and {len(lecturers)} lecturers")  # Debug line
+        return render_template('admin_users.html', students=students, lecturers=lecturers)
+    except Exception as e:
+        print(f"ERROR in admin_list_users: {str(e)}")  # Debug line
+        flash('Error loading users.', 'danger')
+        return redirect(url_for('admin_dashboard'))
 
 @app.route('/admin/add_user', methods=['GET', 'POST'])
 @login_required
@@ -473,23 +479,61 @@ def admin_add_user():
     if current_user.role != Role.admin:
         flash('Access denied. Admin privileges required.', 'danger')
         return redirect(url_for('home'))
+    
     form = AdminAddUserForm()
+    
+    # Set role choices
+    form.role.choices = [(Role.student.value, 'Student'), (Role.lecturer.value, 'Lecturer')]
+    
     if form.validate_on_submit():
-        hashed_password = generate_password_hash(form.password.data)
-        user = User(
-            full_name=form.full_name.data,
-            email=form.email.data,
-            password_hash=hashed_password,
-            role=Role(form.role.data)
-        )
-        if form.role.data == Role.student.value:
-            user.student_number = form.student_number.data
-        else:
-            user.username = form.username.data
-        db.session.add(user)
-        db.session.commit()
-        flash('User added successfully!', 'success')
-        return redirect(url_for('admin_list_users'))
+        try:
+            # Check if email already exists
+            existing_user = User.query.filter_by(email=form.email.data).first()
+            if existing_user:
+                flash('Email already exists.', 'danger')
+                return render_template('admin_add_user.html', form=form)
+            
+            hashed_password = generate_password_hash(form.password.data)
+            user = User(
+                full_name=form.full_name.data,
+                email=form.email.data,
+                password_hash=hashed_password,
+                role=Role(form.role.data)
+            )
+            
+            if form.role.data == Role.student.value:
+                # Check if student number already exists
+                if not form.student_number.data:
+                    flash('Student number is required for students.', 'danger')
+                    return render_template('admin_add_user.html', form=form)
+                
+                existing_student = User.query.filter_by(student_number=form.student_number.data).first()
+                if existing_student:
+                    flash('Student number already exists.', 'danger')
+                    return render_template('admin_add_user.html', form=form)
+                user.student_number = form.student_number.data
+            else:
+                # Check if username already exists
+                if not form.username.data:
+                    flash('Username is required for lecturers.', 'danger')
+                    return render_template('admin_add_user.html', form=form)
+                
+                existing_lecturer = User.query.filter_by(username=form.username.data).first()
+                if existing_lecturer:
+                    flash('Username already exists.', 'danger')
+                    return render_template('admin_add_user.html', form=form)
+                user.username = form.username.data
+            
+            db.session.add(user)
+            db.session.commit()
+            flash('User added successfully!', 'success')
+            return redirect(url_for('admin_list_users'))
+            
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error adding user: {str(e)}', 'danger')
+            return render_template('admin_add_user.html', form=form)
+    
     return render_template('admin_add_user.html', form=form)
 
 @app.route('/admin/edit_user/<int:user_id>', methods=['GET', 'POST'])
@@ -528,14 +572,50 @@ def admin_delete_user(user_id):
     if current_user.role != Role.admin:
         flash('Access denied. Admin privileges required.', 'danger')
         return redirect(url_for('home'))
+    
     user = User.query.get_or_404(user_id)
+    
     if user.role == Role.admin:
         flash('Cannot delete admin accounts.', 'danger')
         return redirect(url_for('admin_list_users'))
-    # Handle cascading deletes if needed (e.g., remove enrollments, etc.)
-    db.session.delete(user)
-    db.session.commit()
-    flash('User deleted successfully!', 'success')
+    
+    try:
+        # Delete related records first
+        if user.role == Role.student:
+            # Delete student's facial data
+            FacialData.query.filter_by(student_id=user_id).delete()
+            # Delete student's attendance records
+            Attendance.query.filter_by(student_id=user_id).delete()
+            # Delete student's enrollments
+            Enrollment.query.filter_by(student_id=user_id).delete()
+        else:  # Lecturer
+            # Reassign classes to another lecturer or delete them
+            classes = ClassSession.query.filter_by(lecturer_id=user_id).all()
+            if classes:
+                # Option 1: Reassign to admin or another lecturer
+                admin_user = User.query.filter_by(role=Role.admin).first()
+                if admin_user:
+                    for class_session in classes:
+                        class_session.lecturer_id = admin_user.user_id
+                else:
+                    # Option 2: Delete the classes and their attendance records
+                    for class_session in classes:
+                        Attendance.query.filter_by(class_id=class_session.class_id).delete()
+                        db.session.delete(class_session)
+            
+            # Delete lecturer's assignments
+            Assignment.query.filter_by(lecturer_id=user_id).delete()
+        
+        # Now delete the user
+        db.session.delete(user)
+        db.session.commit()
+        flash('User deleted successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error deleting user: {str(e)}. This user may have related records that need to be handled first.', 'danger')
+        print(f"Delete user error: {str(e)}")  # Debug
+    
     return redirect(url_for('admin_list_users'))
 
 @app.route('/admin/reset_password/<int:user_id>', methods=['GET', 'POST'])
@@ -566,7 +646,6 @@ def admin_bulk_import():
     if form.validate_on_submit():
         file = form.file.data
         df = pd.read_csv(file)
-        # Assume CSV columns: full_name, email, role, student_number (optional), username (optional), password
         for _, row in df.iterrows():
             try:
                 role = Role(row['role'].lower())
@@ -726,10 +805,23 @@ def admin_delete_class(class_id):
     if current_user.role != Role.admin:
         flash('Access denied. Admin privileges required.', 'danger')
         return redirect(url_for('home'))
+    
     class_session = ClassSession.query.get_or_404(class_id)
-    db.session.delete(class_session)
-    db.session.commit()
-    flash('Class deleted successfully!', 'success')
+    
+    try:
+        # Delete attendance records for this class first
+        Attendance.query.filter_by(class_id=class_id).delete()
+        
+        # Now delete the class
+        db.session.delete(class_session)
+        db.session.commit()
+        flash('Class deleted successfully!', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error deleting class: {str(e)}. There may be related records that prevent deletion.', 'danger')
+        print(f"Delete class error: {str(e)}")  # Debug
+    
     return redirect(url_for('admin_list_classes'))
 
 @app.route('/admin/assign_lecturer/<int:module_id>', methods=['GET', 'POST'])
@@ -739,11 +831,11 @@ def admin_assign_lecturer(module_id):
         flash('Access denied. Admin privileges required.', 'danger')
         return redirect(url_for('home'))
     module = Module.query.get_or_404(module_id)
-    form = SelectField('Lecturer', coerce=int, validators=[DataRequired()])
-    form.choices = [(l.user_id, l.full_name) for l in User.query.filter_by(role=Role.lecturer).all()]
-    if request.method == 'POST' and form.validate():
+    form = AssignLecturerForm()
+    form.lecturer_id.choices = [(l.user_id, l.full_name) for l in User.query.filter_by(role=Role.lecturer).all()]
+    if form.validate_on_submit():
         assignment = Assignment(
-            lecturer_id=form.data,
+            lecturer_id=form.lecturer_id.data,
             module_id=module_id
         )
         db.session.add(assignment)
@@ -760,10 +852,12 @@ def admin_enroll_students():
         return redirect(url_for('home'))
     form = EnrollStudentsForm()
     form.module_id.choices = [(m.module_id, f"{m.module_code} - {m.module_name}") for m in Module.query.all()]
-    form.student_ids.choices = [(s.user_id, f"{s.student_number} - {s.full_name}") for s in User.query.filter_by(role=Role.student).all()]  # Note: multiple=True in form
+    form.student_ids.choices = [(s.user_id, f"{s.student_number} - {s.full_name}") for s in User.query.filter_by(role=Role.student).all()]
     if form.validate_on_submit():
         module_id = form.module_id.data
-        for student_id in form.student_ids.data:
+        selected_students = request.form.getlist('student_ids')  # Handle multiple
+        for student_id_str in selected_students:
+            student_id = int(student_id_str)
             existing = Enrollment.query.filter_by(student_id=student_id, module_id=module_id).first()
             if not existing:
                 enrollment = Enrollment(
@@ -775,6 +869,58 @@ def admin_enroll_students():
         flash('Students enrolled successfully!', 'success')
         return redirect(url_for('admin_list_modules'))
     return render_template('admin_enroll_students.html', form=form)
+
+@app.route('/admin/assign_modules_to_lecturer/<int:lecturer_id>', methods=['GET', 'POST'])
+@login_required
+def admin_assign_modules_to_lecturer(lecturer_id):
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    lecturer = User.query.get_or_404(lecturer_id)
+    if lecturer.role != Role.lecturer:
+        flash('Invalid lecturer.', 'danger')
+        return redirect(url_for('admin_list_users'))
+    form = AssignModulesForm()
+    form.modules.choices = [(m.module_id, f"{m.module_code} - {m.module_name}") for m in Module.query.all()]
+    if form.validate_on_submit():
+        selected_modules = request.form.getlist('modules')
+        for module_id_str in selected_modules:
+            module_id = int(module_id_str)
+            existing = Assignment.query.filter_by(lecturer_id=lecturer_id, module_id=module_id).first()
+            if not existing:
+                assignment = Assignment(lecturer_id=lecturer_id, module_id=module_id)
+                db.session.add(assignment)
+        db.session.commit()
+        flash('Modules assigned to lecturer successfully!', 'success')
+        return redirect(url_for('admin_list_users'))
+    existing_modules = [str(a.module_id) for a in Assignment.query.filter_by(lecturer_id=lecturer_id).all()]
+    return render_template('admin_assign_modules_to_lecturer.html', form=form, lecturer=lecturer, existing_modules=existing_modules)
+
+@app.route('/admin/enroll_student_in_modules/<int:student_id>', methods=['GET', 'POST'])
+@login_required
+def admin_enroll_student_in_modules(student_id):
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    student = User.query.get_or_404(student_id)
+    if student.role != Role.student:
+        flash('Invalid student.', 'danger')
+        return redirect(url_for('admin_list_users'))
+    form = EnrollModulesForm()
+    form.modules.choices = [(m.module_id, f"{m.module_code} - {m.module_name}") for m in Module.query.all()]
+    if form.validate_on_submit():
+        selected_modules = request.form.getlist('modules')
+        for module_id_str in selected_modules:
+            module_id = int(module_id_str)
+            existing = Enrollment.query.filter_by(student_id=student_id, module_id=module_id).first()
+            if not existing:
+                enrollment = Enrollment(student_id=student_id, module_id=module_id)
+                db.session.add(enrollment)
+        db.session.commit()
+        flash('Student enrolled in modules successfully!', 'success')
+        return redirect(url_for('admin_list_users'))
+    existing_modules = [str(e.module_id) for e in Enrollment.query.filter_by(student_id=student_id).all()]
+    return render_template('admin_enroll_student_in_modules.html', form=form, student=student, existing_modules=existing_modules)
 
 # System Oversight
 @app.route('/admin/view_attendance', methods=['GET', 'POST'])
@@ -861,10 +1007,3 @@ def admin_analytics():
     ).join(Attendance.class_session).group_by('year', 'month').all()
     return render_template('admin_analytics.html', total_students=total_students, total_lecturers=total_lecturers,
                            total_classes=total_classes, avg_attendance=avg_attendance, trends=trends)
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
->>>>>>> Stashed changes
-=======
->>>>>>> Stashed changes
-=======
->>>>>>> Stashed changes
