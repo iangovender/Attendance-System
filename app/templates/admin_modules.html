@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Manage Modules{% endblock %}
+{% block content %}
+<h1>Manage Modules</h1>
+<a href="{{ url_for('admin_add_module') }}" class="btn btn-primary">Add Module</a>
+<table class="table">
+    <thead>
+        <tr>
+            <th>Code</th>
+            <th>Name</th>
+            <th>Description</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for module in modules %}
+        <tr>
+            <td>{{ module.module_code }}</td>
+            <td>{{ module.module_name }}</td>
+            <td>{{ module.description }}</td>
+            <td>
+                <a href="{{ url_for('admin_edit_module', module_id=module.module_id) }}" class="btn btn-sm btn-info">Edit</a>
+                <form method="POST" action="{{ url_for('admin_delete_module', module_id=module.module_id) }}" style="display:inline;">
+                    <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure?');">Delete</button>
+                </form>
+                <a href="{{ url_for('admin_assign_lecturer', module_id=module.module_id) }}" class="btn btn-sm btn-secondary">Assign Lecturer</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

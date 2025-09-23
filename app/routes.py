@@ -10,6 +10,39 @@ from app.facial_recognition import capture_face, verify_face
 from datetime import datetime, timezone
 from config import Config
 import base64
+<<<<<<< Updated upstream
+=======
+from sqlalchemy import func, extract
+import calendar
+from collections import defaultdict
+import io
+import csv
+from flask import render_template, request, flash, redirect, url_for, jsonify
+from flask_login import login_required, current_user
+from .models import User, Role, ClassSession, Module, Enrollment, Attendance, FacialData, Assignment, db
+
+
+from datetime import datetime
+import os
+import json
+# ... existing imports ...
+
+from app.forms import (AdminAddUserForm, AdminEditUserForm, AdminResetPasswordForm, BulkImportForm,
+                       AddModuleForm, EditModuleForm, AddClassForm, EditClassForm, EnrollStudentsForm,
+                       AdminAttendanceFilterForm, ReportForm)
+import pandas as pd  # For bulk CSV import
+from sqlalchemy.exc import IntegrityError
+from wtforms import Form, SelectField, validators
+# or if you need specific validators:
+from wtforms.validators import DataRequired, Length, Email
+from wtforms import SelectField, StringField, SubmitField
+from wtforms.validators import DataRequired, Length, Email
+from sqlalchemy import case, and_, or_, func
+# Import it from your models file
+
+from .models import ClassType
+ 
+>>>>>>> Stashed changes
 
 # Get the absolute path to the facial_data folder
 BASE_DIR = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
@@ -289,4 +322,537 @@ def profile():
         if current_user.role == Role.student:
             form.student_number.data = current_user.student_number
     
+<<<<<<< Updated upstream
     return render_template('profile.html', form=form)
+=======
+    return render_template('profile.html', form=form)
+
+@app.route('/lecturer/view_attendance', methods=['GET', 'POST'])
+@login_required
+def lecturer_view_attendance():
+    if current_user.role != Role.lecturer:
+        flash('Access denied. Lecturer privileges required.', 'danger')
+        return redirect(url_for('home'))
+    
+    form = AttendanceFilterForm()
+    lecturer_classes = ClassSession.query.filter_by(lecturer_id=current_user.user_id).order_by(ClassSession.class_date.desc()).all()
+    form.class_id.choices = [(0, 'All Classes')] + [(c.class_id, f"{c.module.module_code} - {c.class_type.value} on {c.class_date}") for c in lecturer_classes]
+    
+    # Base query with single join to ClassSession
+    query = Attendance.query.join(ClassSession, ClassSession.class_id == Attendance.class_id).filter(ClassSession.lecturer_id == current_user.user_id)
+    
+    if form.validate_on_submit():
+        # Apply filters without redundant joins
+        if form.class_id.data != 0:
+            query = query.filter(Attendance.class_id == form.class_id.data)
+        if form.student_number.data:
+            student = User.query.filter_by(student_number=form.student_number.data, role=Role.student).first()
+            if student:
+                query = query.filter(Attendance.student_id == student.user_id)
+            else:
+                flash('Student not found.', 'warning')
+        if form.date_from.data:
+            query = query.filter(ClassSession.class_date >= form.date_from.data)
+        if form.date_to.data:
+            query = query.filter(ClassSession.class_date <= form.date_to.data)
+        
+        attendances = query.order_by(Attendance.timestamp.desc()).all()
+    else:
+        attendances = query.order_by(Attendance.timestamp.desc()).all()
+    
+    return render_template('view_attendance.html', form=form, attendances=attendances)
+
+@app.route('/lecturer/allocate_marks', methods=['GET', 'POST'])
+@login_required
+def lecturer_allocate_marks():
+    if current_user.role != Role.lecturer:
+        flash('Access denied. Lecturer privileges required.', 'danger')
+        return redirect(url_for('home'))
+    
+    form = MarksForm()
+    assignments = Assignment.query.filter_by(lecturer_id=current_user.user_id).all()
+    form.module_id.choices = [(a.module.module_id, f"{a.module.module_code} - {a.module.module_name}") for a in assignments]
+    
+    students_data = []
+    module = None
+    total_sessions = 0
+    
+    if form.validate_on_submit():
+        module_id = form.module_id.data
+        module = Module.query.get(module_id)
+        
+        # Get classes for this module taught by lecturer
+        classes = ClassSession.query.filter_by(module_id=module_id, lecturer_id=current_user.user_id).all()
+        total_sessions = len(classes)
+        class_ids = [c.class_id for c in classes]
+        
+        # Get enrolled students
+        enrollments = Enrollment.query.filter_by(module_id=module_id).all()
+        
+        for enrollment in enrollments:
+            student = enrollment.student
+            present_count = Attendance.query.filter(
+                Attendance.student_id == student.user_id,
+                Attendance.class_id.in_(class_ids),
+                Attendance.attendance_status == AttendanceStatus.present
+            ).count()
+            percent = round((present_count / total_sessions * 100) if total_sessions > 0 else 0, 2)
+            students_data.append({
+                'student_number': student.student_number,
+                'name': student.full_name,
+                'present': present_count,
+                'percent': percent,
+                'warning': percent < 75
+            })
+    
+    return render_template('allocate_marks.html', form=form, module=module, total_sessions=total_sessions, students_data=students_data)
+
+@app.route('/lecturer/calendar')
+@login_required
+def lecturer_calendar():
+    if current_user.role != Role.lecturer:
+        flash('Access denied. Lecturer privileges required.', 'danger')
+        return redirect(url_for('home'))
+    
+    today = date.today()
+    year = request.args.get('year', today.year, type=int)
+    month = request.args.get('month', today.month, type=int)
+    
+    # Handle month navigation
+    if month < 1:
+        month = 12
+        year -= 1
+    elif month > 12:
+        month = 1
+        year += 1
+    
+    cal = calendar.monthcalendar(year, month)
+    
+    # Get classes in this month
+    classes = ClassSession.query.filter_by(lecturer_id=current_user.user_id).filter(
+        extract('year', ClassSession.class_date) == year,
+        extract('month', ClassSession.class_date) == month
+    ).all()
+    
+    classes_by_day = defaultdict(list)
+    for c in classes:
+        classes_by_day[c.class_date.day].append(c)
+    
+    prev_month = month - 1
+    prev_year = year
+    next_month = month + 1
+    next_year = year
+    
+    return render_template('calendar.html', cal=cal, year=year, month=month, month_name=calendar.month_name[month],
+                           classes_by_day=classes_by_day, prev_month=prev_month, prev_year=prev_year,
+                           next_month=next_month, next_year=next_year)
+
+
+# ... existing routes ...
+
+# Admin User Management
+@app.route('/admin/users', methods=['GET'])
+@login_required
+def admin_list_users():
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    students = User.query.filter_by(role=Role.student).all()
+    lecturers = User.query.filter_by(role=Role.lecturer).all()
+    return render_template('admin_users.html', students=students, lecturers=lecturers)
+
+@app.route('/admin/add_user', methods=['GET', 'POST'])
+@login_required
+def admin_add_user():
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    form = AdminAddUserForm()
+    if form.validate_on_submit():
+        hashed_password = generate_password_hash(form.password.data)
+        user = User(
+            full_name=form.full_name.data,
+            email=form.email.data,
+            password_hash=hashed_password,
+            role=Role(form.role.data)
+        )
+        if form.role.data == Role.student.value:
+            user.student_number = form.student_number.data
+        else:
+            user.username = form.username.data
+        db.session.add(user)
+        db.session.commit()
+        flash('User added successfully!', 'success')
+        return redirect(url_for('admin_list_users'))
+    return render_template('admin_add_user.html', form=form)
+
+@app.route('/admin/edit_user/<int:user_id>', methods=['GET', 'POST'])
+@login_required
+def admin_edit_user(user_id):
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    user = User.query.get_or_404(user_id)
+    if user.role == Role.admin:
+        flash('Cannot edit admin accounts.', 'danger')
+        return redirect(url_for('admin_list_users'))
+    form = AdminEditUserForm()
+    if form.validate_on_submit():
+        user.full_name = form.full_name.data
+        user.email = form.email.data
+        if user.role == Role.student:
+            user.student_number = form.student_number.data
+        else:
+            user.username = form.username.data
+        db.session.commit()
+        flash('User updated successfully!', 'success')
+        return redirect(url_for('admin_list_users'))
+    elif request.method == 'GET':
+        form.full_name.data = user.full_name
+        form.email.data = user.email
+        if user.role == Role.student:
+            form.student_number.data = user.student_number
+        else:
+            form.username.data = user.username
+    return render_template('admin_edit_user.html', form=form, user=user)
+
+@app.route('/admin/delete_user/<int:user_id>', methods=['POST'])
+@login_required
+def admin_delete_user(user_id):
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    user = User.query.get_or_404(user_id)
+    if user.role == Role.admin:
+        flash('Cannot delete admin accounts.', 'danger')
+        return redirect(url_for('admin_list_users'))
+    # Handle cascading deletes if needed (e.g., remove enrollments, etc.)
+    db.session.delete(user)
+    db.session.commit()
+    flash('User deleted successfully!', 'success')
+    return redirect(url_for('admin_list_users'))
+
+@app.route('/admin/reset_password/<int:user_id>', methods=['GET', 'POST'])
+@login_required
+def admin_reset_password(user_id):
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    user = User.query.get_or_404(user_id)
+    if user.role == Role.admin:
+        flash('Cannot reset admin passwords.', 'danger')
+        return redirect(url_for('admin_list_users'))
+    form = AdminResetPasswordForm()
+    if form.validate_on_submit():
+        user.password_hash = generate_password_hash(form.password.data)
+        db.session.commit()
+        flash('Password reset successfully!', 'success')
+        return redirect(url_for('admin_list_users'))
+    return render_template('admin_reset_password.html', form=form, user=user)
+
+@app.route('/admin/bulk_import', methods=['GET', 'POST'])
+@login_required
+def admin_bulk_import():
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    form = BulkImportForm()
+    if form.validate_on_submit():
+        file = form.file.data
+        df = pd.read_csv(file)
+        # Assume CSV columns: full_name, email, role, student_number (optional), username (optional), password
+        for _, row in df.iterrows():
+            try:
+                role = Role(row['role'].lower())
+                hashed_password = generate_password_hash(row['password'])
+                user = User(
+                    full_name=row['full_name'],
+                    email=row['email'],
+                    password_hash=hashed_password,
+                    role=role
+                )
+                if role == Role.student:
+                    user.student_number = row.get('student_number')
+                else:
+                    user.username = row.get('username')
+                db.session.add(user)
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                flash(f'Error importing {row["email"]}: Duplicate or invalid data.', 'danger')
+            except Exception as e:
+                db.session.rollback()
+                flash(f'Error importing {row["email"]}: {str(e)}', 'danger')
+        flash('Bulk import completed!', 'success')
+        return redirect(url_for('admin_list_users'))
+    return render_template('admin_bulk_import.html', form=form)
+
+# Admin Class/Course Management
+@app.route('/admin/modules', methods=['GET'])
+@login_required
+def admin_list_modules():
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    modules = Module.query.all()
+    return render_template('admin_modules.html', modules=modules)
+
+@app.route('/admin/add_module', methods=['GET', 'POST'])
+@login_required
+def admin_add_module():
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    form = AddModuleForm()
+    if form.validate_on_submit():
+        module = Module(
+            module_code=form.module_code.data,
+            module_name=form.module_name.data,
+            description=form.description.data
+        )
+        db.session.add(module)
+        db.session.commit()
+        flash('Module added successfully!', 'success')
+        return redirect(url_for('admin_list_modules'))
+    return render_template('admin_add_module.html', form=form)
+
+@app.route('/admin/edit_module/<int:module_id>', methods=['GET', 'POST'])
+@login_required
+def admin_edit_module(module_id):
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    module = Module.query.get_or_404(module_id)
+    form = EditModuleForm()
+    if form.validate_on_submit():
+        module.module_code = form.module_code.data
+        module.module_name = form.module_name.data
+        module.description = form.description.data
+        db.session.commit()
+        flash('Module updated successfully!', 'success')
+        return redirect(url_for('admin_list_modules'))
+    elif request.method == 'GET':
+        form.module_code.data = module.module_code
+        form.module_name.data = module.module_name
+        form.description.data = module.description
+    return render_template('admin_edit_module.html', form=form, module=module)
+
+@app.route('/admin/delete_module/<int:module_id>', methods=['POST'])
+@login_required
+def admin_delete_module(module_id):
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    module = Module.query.get_or_404(module_id)
+    db.session.delete(module)
+    db.session.commit()
+    flash('Module deleted successfully!', 'success')
+    return redirect(url_for('admin_list_modules'))
+
+@app.route('/admin/classes', methods=['GET'])
+@login_required
+def admin_list_classes():
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    classes = ClassSession.query.all()
+    return render_template('admin_classes.html', classes=classes)
+
+@app.route('/admin/add_class', methods=['GET', 'POST'])
+@login_required
+def admin_add_class():
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    form = AddClassForm()
+    form.module_id.choices = [(m.module_id, f"{m.module_code} - {m.module_name}") for m in Module.query.all()]
+    form.lecturer_id.choices = [(l.user_id, l.full_name) for l in User.query.filter_by(role=Role.lecturer).all()]
+    if form.validate_on_submit():
+        class_session = ClassSession(
+            module_id=form.module_id.data,
+            lecturer_id=form.lecturer_id.data,
+            class_type=ClassType(form.class_type.data),
+            class_date=form.class_date.data,
+            start_time=form.start_time.data,
+            end_time=form.end_time.data,
+            location=form.location.data
+        )
+        db.session.add(class_session)
+        db.session.commit()
+        flash('Class added successfully!', 'success')
+        return redirect(url_for('admin_list_classes'))
+    return render_template('admin_add_class.html', form=form)
+
+@app.route('/admin/edit_class/<int:class_id>', methods=['GET', 'POST'])
+@login_required
+def admin_edit_class(class_id):
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    class_session = ClassSession.query.get_or_404(class_id)
+    form = EditClassForm()
+    form.module_id.choices = [(m.module_id, f"{m.module_code} - {m.module_name}") for m in Module.query.all()]
+    form.lecturer_id.choices = [(l.user_id, l.full_name) for l in User.query.filter_by(role=Role.lecturer).all()]
+    if form.validate_on_submit():
+        class_session.module_id = form.module_id.data
+        class_session.lecturer_id = form.lecturer_id.data
+        class_session.class_type = ClassType(form.class_type.data)
+        class_session.class_date = form.class_date.data
+        class_session.start_time = form.start_time.data
+        class_session.end_time = form.end_time.data
+        class_session.location = form.location.data
+        db.session.commit()
+        flash('Class updated successfully!', 'success')
+        return redirect(url_for('admin_list_classes'))
+    elif request.method == 'GET':
+        form.module_id.data = class_session.module_id
+        form.lecturer_id.data = class_session.lecturer_id
+        form.class_type.data = class_session.class_type.value
+        form.class_date.data = class_session.class_date
+        form.start_time.data = class_session.start_time
+        form.end_time.data = class_session.end_time
+        form.location.data = class_session.location
+    return render_template('admin_edit_class.html', form=form, class_session=class_session)
+
+@app.route('/admin/delete_class/<int:class_id>', methods=['POST'])
+@login_required
+def admin_delete_class(class_id):
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    class_session = ClassSession.query.get_or_404(class_id)
+    db.session.delete(class_session)
+    db.session.commit()
+    flash('Class deleted successfully!', 'success')
+    return redirect(url_for('admin_list_classes'))
+
+@app.route('/admin/assign_lecturer/<int:module_id>', methods=['GET', 'POST'])
+@login_required
+def admin_assign_lecturer(module_id):
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    module = Module.query.get_or_404(module_id)
+    form = SelectField('Lecturer', coerce=int, validators=[DataRequired()])
+    form.choices = [(l.user_id, l.full_name) for l in User.query.filter_by(role=Role.lecturer).all()]
+    if request.method == 'POST' and form.validate():
+        assignment = Assignment(
+            lecturer_id=form.data,
+            module_id=module_id
+        )
+        db.session.add(assignment)
+        db.session.commit()
+        flash('Lecturer assigned to module!', 'success')
+        return redirect(url_for('admin_list_modules'))
+    return render_template('admin_assign_lecturer.html', form=form, module=module)
+
+@app.route('/admin/enroll_students', methods=['GET', 'POST'])
+@login_required
+def admin_enroll_students():
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    form = EnrollStudentsForm()
+    form.module_id.choices = [(m.module_id, f"{m.module_code} - {m.module_name}") for m in Module.query.all()]
+    form.student_ids.choices = [(s.user_id, f"{s.student_number} - {s.full_name}") for s in User.query.filter_by(role=Role.student).all()]  # Note: multiple=True in form
+    if form.validate_on_submit():
+        module_id = form.module_id.data
+        for student_id in form.student_ids.data:
+            existing = Enrollment.query.filter_by(student_id=student_id, module_id=module_id).first()
+            if not existing:
+                enrollment = Enrollment(
+                    student_id=student_id,
+                    module_id=module_id
+                )
+                db.session.add(enrollment)
+        db.session.commit()
+        flash('Students enrolled successfully!', 'success')
+        return redirect(url_for('admin_list_modules'))
+    return render_template('admin_enroll_students.html', form=form)
+
+# System Oversight
+@app.route('/admin/view_attendance', methods=['GET', 'POST'])
+@login_required
+def admin_view_attendance():
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    form = AdminAttendanceFilterForm()
+    all_classes = ClassSession.query.order_by(ClassSession.class_date.desc()).all()
+    form.class_id.choices = [(0, 'All Classes')] + [(c.class_id, f"{c.module.module_code} - {c.class_type.value} on {c.class_date}") for c in all_classes]
+    query = Attendance.query
+    if form.validate_on_submit():
+        if form.class_id.data != 0:
+            query = query.filter(Attendance.class_id == form.class_id.data)
+        if form.student_number.data:
+            student = User.query.filter_by(student_number=form.student_number.data, role=Role.student).first()
+            if student:
+                query = query.filter(Attendance.student_id == student.user_id)
+            else:
+                flash('Student not found.', 'warning')
+        if form.date_from.data:
+            query = query.join(ClassSession).filter(ClassSession.class_date >= form.date_from.data)
+        if form.date_to.data:
+            query = query.join(ClassSession).filter(ClassSession.class_date <= form.date_to.data)
+    attendances = query.order_by(Attendance.timestamp.desc()).all()
+    return render_template('admin_view_attendance.html', form=form, attendances=attendances)
+
+@app.route('/admin/generate_report', methods=['GET', 'POST'])
+@login_required
+def admin_generate_report():
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    form = ReportForm()
+    form.class_id.choices = [(c.class_id, f"{c.module.module_code} - {c.class_type.value} on {c.class_date}") for c in ClassSession.query.all()]
+    form.student_id.choices = [(s.user_id, f"{s.student_number} - {s.full_name}") for s in User.query.filter_by(role=Role.student).all()]
+    report_data = None
+    if form.validate_on_submit():
+        query = Attendance.query
+        if form.type.data == 'class':
+            if form.class_id.data:
+                query = query.filter(Attendance.class_id == form.class_id.data)
+        elif form.type.data == 'student':
+            if form.student_id.data:
+                query = query.filter(Attendance.student_id == form.student_id.data)
+        elif form.type.data == 'date':
+            if form.date_from.data:
+                query = query.join(ClassSession).filter(ClassSession.class_date >= form.date_from.data)
+            if form.date_to.data:
+                query = query.join(ClassSession).filter(ClassSession.class_date <= form.date_to.data)
+        report_data = query.all()
+        # For CSV export
+        if request.args.get('export') == 'csv':
+            output = io.StringIO()
+            writer = csv.writer(output)
+            writer.writerow(['Attendance ID', 'Student Name', 'Class Date', 'Status'])
+            for att in report_data:
+                writer.writerow([att.attendance_id, att.student.full_name, att.class_session.class_date, att.attendance_status.value])
+            response = make_response(output.getvalue())
+            response.headers["Content-Disposition"] = "attachment; filename=report.csv"
+            response.headers["Content-type"] = "text/csv"
+            return response
+    return render_template('admin_report.html', form=form, report_data=report_data)
+
+@app.route('/admin/analytics')
+@login_required
+def admin_analytics():
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    # Simple stats
+    total_students = User.query.filter_by(role=Role.student).count()
+    total_lecturers = User.query.filter_by(role=Role.lecturer).count()
+    total_classes = ClassSession.query.count()
+    total_attendances = Attendance.query.count()
+    present_count = Attendance.query.filter_by(attendance_status=AttendanceStatus.present).count()
+    avg_attendance = round((present_count / total_attendances * 100) if total_attendances > 0 else 0, 2)
+    # Trends: e.g., attendance by month (using SQLAlchemy)
+    trends = db.session.query(
+        extract('year', ClassSession.class_date).label('year'),
+        extract('month', ClassSession.class_date).label('month'),
+        func.avg(case((Attendance.attendance_status == AttendanceStatus.present, 1), else_=0)).label('avg_att')
+    ).join(Attendance.class_session).group_by('year', 'month').all()
+    return render_template('admin_analytics.html', total_students=total_students, total_lecturers=total_lecturers,
+                           total_classes=total_classes, avg_attendance=avg_attendance, trends=trends)
+>>>>>>> Stashed changes

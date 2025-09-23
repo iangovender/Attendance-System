@@ -1,17 +1,14 @@
 {% extends "base.html" %}
-
+{% block title %}Admin Dashboard{% endblock %}
 {% block content %}
-<div class="row">
-    <div class="col-md-12">
-        <h2>Admin Dashboard</h2>
-        <div class="card mt-4">
-            <div class="card-header">
-                <h4>Welcome, {{ current_user.full_name }}</h4>
-            </div>
-            <div class="card-body">
-                <p>You are logged in as an administrator.</p>
-            </div>
-        </div>
-    </div>
-</div>
-{% endblock %}
+<h1>Admin Dashboard</h1>
+<ul>
+    <li><a href="{{ url_for('admin_list_users') }}">Manage Users (Students & Lecturers)</a></li>
+    <li><a href="{{ url_for('admin_list_modules') }}">Manage Modules</a></li>
+    <li><a href="{{ url_for('admin_list_classes') }}">Manage Classes & Schedules</a></li>
+    <li><a href="{{ url_for('admin_enroll_students') }}">Enroll Students in Modules</a></li>
+    <li><a href="{{ url_for('admin_view_attendance') }}">View All Attendance Records</a></li>
+    <li><a href="{{ url_for('admin_generate_report') }}">Generate Attendance Reports</a></li>
+    <li><a href="{{ url_for('admin_analytics') }}">System Analytics</a></li>
+</ul>
+{% endblock %} 

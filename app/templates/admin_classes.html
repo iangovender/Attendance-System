@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Manage Classes{% endblock %}
+{% block content %}
+<h1>Manage Classes</h1>
+<a href="{{ url_for('admin_add_class') }}" class="btn btn-primary">Add Class</a>
+<table class="table">
+    <thead>
+        <tr>
+            <th>Module</th>
+            <th>Lecturer</th>
+            <th>Type</th>
+            <th>Date</th>
+            <th>Start Time</th>
+            <th>End Time</th>
+            <th>Location</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for class in classes %}
+        <tr>
+            <td>{{ class.module.module_code }}</td>
+            <td>{{ class.lecturer.full_name }}</td>
+            <td>{{ class.class_type.value }}</td>
+            <td>{{ class.class_date }}</td>
+            <td>{{ class.start_time }}</td>
+            <td>{{ class.end_time }}</td>
+            <td>{{ class.location }}</td>
+            <td>
+                <a href="{{ url_for('admin_edit_class', class_id=class.class_id) }}" class="btn btn-sm btn-info">Edit</a>
+                <form method="POST" action="{{ url_for('admin_delete_class', class_id=class.class_id) }}" style="display:inline;">
+                    <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure?');">Delete</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

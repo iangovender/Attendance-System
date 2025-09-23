@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Assign Lecturer{% endblock %}
+{% block content %}
+<h1>Assign Lecturer to {{ module.module_name }}</h1>
+<form method="POST">
+    <div class="form-group">
+        <label for="lecturer_id">Lecturer</label>
+        <select name="lecturer_id" class="form-control">
+            {% for choice in form.choices %}
+            <option value="{{ choice[0] }}">{{ choice[1] }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Assign</button>
+</form>
+{% endblock %}

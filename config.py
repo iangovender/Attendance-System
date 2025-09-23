@@ -1,7 +1,16 @@
 import os
 
 class Config:
-    SQLALCHEMY_DATABASE_URI = 'mysql+mysqlconnector://root:MYPROJECT@localhost/attendance_db'
+    # MySQL Database Configuration
+    MYSQL_HOST = 'localhost'
+    MYSQL_USER = 'root'  # or a dedicated user you created
+    MYSQL_PASSWORD = 'root'  # the password you set during installation
+    MYSQL_DB = 'facial_attendance_db'
+    MYSQL_PORT = 3306
+    
+    
+    
+    SQLALCHEMY_DATABASE_URI = 'mysql+mysqlconnector://root:root@localhost/attendance_db'
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SECRET_KEY = 'MYATTENDANCEPROJECT'  
 
