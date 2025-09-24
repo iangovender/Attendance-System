@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Edit User{% endblock %}
+{% block content %}
+<h1>Edit User: {{ user.full_name }}</h1>
+<form method="POST">
+    {{ form.hidden_tag() }}
+    <div class="form-group">
+        {{ form.full_name.label }} {{ form.full_name(class="form-control") }}
+    </div>
+    <div class="form-group">
+        {{ form.email.label }} {{ form.email(class="form-control") }}
+    </div>
+    {% if user.role.value == 'student' %}
+    <div class="form-group">
+        {{ form.student_number.label }} {{ form.student_number(class="form-control") }}
+    </div>
+    {% else %}
+    <div class="form-group">
+        {{ form.username.label }} {{ form.username(class="form-control") }}
+    </div>
+    {% endif %}
+    {{ form.submit(class="btn btn-primary") }}
+</form>
+{% endblock %}

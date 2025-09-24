@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Student Enrollments{% endblock %}
+
+{% block content %}
+<div class="text-center mb-5">
+    <h1 class="display-4 text-primary">Enrollments for {{ student.full_name }}</h1>
+    <p class="lead">Student Number: {{ student.student_number }}</p>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <div class="card card-custom">
+            <div class="card-header card-header-custom text-center">
+                <h3 class="mb-0">Enrolled Modules</h3>
+            </div>
+            <div class="card-body p-4">
+                {% if module_enrollments %}
+                <table class="table table-striped table-custom">
+                    <thead>
+                        <tr>
+                            <th>Module Code</th>
+                            <th>Module Name</th>
+                            <th>Description</th>
+                            <th>Enrollment Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for module, enrollment in module_enrollments %}
+                        <tr>
+                            <td>{{ module.module_code }}</td>
+                            <td>{{ module.module_name }}</td>
+                            <td>{{ module.description | default('N/A') | safe }}</td>
+                            <td>{{ enrollment.enrollment_date | default('N/A') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="text-center">
+                    <p class="text-muted">This student is not enrolled in any modules.</p>
+                </div>
+                {% endif %}
+                
+                <!-- Back Button -->
+                <div class="text-center mt-4">
+                    <a href="{{ url_for('admin_list_users') }}" class="btn btn-primary-custom">
+                        👥 Back to Users
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Ensure table headers match the custom styling */
+    .table-custom thead th {
+        background: linear-gradient(135deg, #1976d2 0%, #42a5f5 100%);
+        color: white;
+        border: none;
+        padding: 15px;
+    }
+
+    /* Style for the back button to match admin_dashboard.html */
+    .btn-primary-custom {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+        font-size: 1.1rem;
+        padding: 15px 25px;
+        border-radius: 12px;
+        transition: all 0.3s ease;
+        background: linear-gradient(135deg, #1976d2 0%, #42a5f5 100%);
+        color: white;
+        border: none;
+        box-shadow: 0 4px 15px rgba(25, 118, 210, 0.2);
+    }
+    
+    .btn-primary-custom:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 25px rgba(25, 118, 210, 0.3);
+        color: white;
+    }
+    
+    .btn-primary-custom:active {
+        transform: translateY(-1px);
+    }
+</style>
+{% endblock %}

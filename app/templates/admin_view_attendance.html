@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}View All Attendance{% endblock %}
+{% block content %}
+<h1>View All Attendance Records</h1>
+<form method="POST">
+    {{ form.hidden_tag() }}
+    <div class="form-group">
+        {{ form.class_id.label }} {{ form.class_id(class="form-control") }}
+    </div>
+    <div class="form-group">
+        {{ form.student_number.label }} {{ form.student_number(class="form-control") }}
+    </div>
+    <div class="form-group">
+        {{ form.date_from.label }} {{ form.date_from(class="form-control") }}
+    </div>
+    <div class="form-group">
+        {{ form.date_to.label }} {{ form.date_to(class="form-control") }}
+    </div>
+    {{ form.submit(class="btn btn-primary") }}
+</form>
+<table class="table">
+    <thead>
+        <tr>
+            <th>Student</th>
+            <th>Class</th>
+            <th>Status</th>
+            <th>Timestamp</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for att in attendances %}
+        <tr>
+            <td>{{ att.student.full_name }}</td>
+            <td>{{ att.class_session.module.module_code }} - {{ att.class_session.class_date }}</td>
+            <td>{{ att.attendance_status.value }}</td>
+            <td>{{ att.timestamp }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

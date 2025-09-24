@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Assign Lecturer{% endblock %}
+{% block content %}
+<h1>Assign Lecturer to {{ module.module_name }}</h1>
+<form method="POST">
+    {{ form.hidden_tag() }}
+    <div class="form-group">
+        {{ form.lecturer_id.label }} {{ form.lecturer_id(class="form-control") }}
+    </div>
+    {{ form.submit(class="btn btn-primary") }}
+</form>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}System Analytics{% endblock %}
+{% block content %}
+<h1>System Analytics</h1>
+<p>Total Students: {{ total_students }}</p>
+<p>Total Lecturers: {{ total_lecturers }}</p>
+<p>Total Classes: {{ total_classes }}</p>
+<p>Average Attendance: {{ avg_attendance }}%</p>
+<h2>Attendance Trends</h2>
+<table class="table">
+    <thead>
+        <tr>
+            <th>Year</th>
+            <th>Month</th>
+            <th>Average Attendance</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for trend in trends %}
+        <tr>
+            <td>{{ trend.year }}</td>
+            <td>{{ trend.month }}</td>
+            <td>{{ (trend.avg_att * 100) | round(2) }}%</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

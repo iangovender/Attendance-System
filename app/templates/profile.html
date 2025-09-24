@@ -40,18 +40,41 @@
                     
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            {{ form.password.label(class="form-label") }}
-                            {{ form.password(class="form-control", placeholder="Leave blank to keep current password") }}
-                            {% for error in form.password.errors %}
-                                <div class="text-danger">{{ error }}</div>
-                            {% endfor %}
+                            <div class="form-group">
+                                {{ form.password.label(class="form-label") }}
+                                <div class="input-group">
+                                    {{ form.password(class="form-control", placeholder="Leave blank to keep current password", id="password") }}
+                                    <button type="button" class="btn btn-outline-secondary toggle-password" data-target="password">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                                <div id="passwordHelp" class="form-text">
+                                    Password must be at least 8 characters long
+                                </div>
+                                <div id="passwordValidation" class="invalid-feedback">
+                                    Password must be at least 8 characters long
+                                </div>
+                                {% for error in form.password.errors %}
+                                    <div class="text-danger">{{ error }}</div>
+                                {% endfor %}
+                            </div>
                         </div>
                         <div class="col-md-6 mb-3">
-                            {{ form.confirm_password.label(class="form-label") }}
-                            {{ form.confirm_password(class="form-control", placeholder="Confirm new password") }}
-                            {% for error in form.confirm_password.errors %}
-                                <div class="text-danger">{{ error }}</div>
-                            {% endfor %}
+                            <div class="form-group">
+                                {{ form.confirm_password.label(class="form-label") }}
+                                <div class="input-group">
+                                    {{ form.confirm_password(class="form-control", placeholder="Confirm new password", id="confirm_password") }}
+                                    <button type="button" class="btn btn-outline-secondary toggle-password" data-target="confirm_password">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                                <div id="passwordMatch" class="invalid-feedback">
+                                    Passwords do not match
+                                </div>
+                                {% for error in form.confirm_password.errors %}
+                                    <div class="text-danger">{{ error }}</div>
+                                {% endfor %}
+                            </div>
                         </div>
                     </div>
                     
@@ -83,14 +106,16 @@
                         <button type="button" class="btn btn-info btn-sm me-2" data-bs-toggle="modal" data-bs-target="#faceModal">
                             <i class="bi bi-eye"></i> View Image
                         </button>
-                        <button type="button" class="btn btn-warning btn-sm" data-bs-toggle="collapse" data-bs-target="#updateFacialData">
-                            <i class="bi bi-arrow-clockwise"></i> Update
+                        <button type="button" class="btn btn-warning btn-sm" id="toggleUpdateBtn" onclick="toggleUpdateForm()">
+                            <i class="bi bi-arrow-clockwise"></i> <span id="toggleBtnText">Update</span>
                         </button>
                     </div>
                 </div>
                 
-                <div id="updateFacialData" class="collapse">
+                <!-- Always visible update form for users with facial data, but hidden by default -->
+                <div id="updateFacialData" style="display: none;">
                 {% else %}
+                <!-- Warning message for users without facial data -->
                 <div class="alert alert-warning d-flex align-items-center mb-3" role="alert">
                     <i class="bi bi-exclamation-triangle-fill me-2"></i>
                     <div>
@@ -98,7 +123,9 @@
                         <small>Please register your face for attendance recognition</small>
                     </div>
                 </div>
-                <div>
+                
+                <!-- Always visible form for users without facial data -->
+                <div id="updateFacialData">
                 {% endif %}
                     
                     <div class="row">
@@ -182,6 +209,57 @@
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
+    // Password visibility toggle for profile page
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.toggle-password').forEach(button => {
+            button.addEventListener('click', function() {
+                const targetId = this.getAttribute('data-target');
+                const targetInput = document.getElementById(targetId);
+                const icon = this.querySelector('i');
+                
+                if (targetInput.type === 'password') {
+                    targetInput.type = 'text';
+                    icon.classList.remove('bi-eye');
+                    icon.classList.add('bi-eye-slash');
+                } else {
+                    targetInput.type = 'password';
+                    icon.classList.remove('bi-eye-slash');
+                    icon.classList.add('bi-eye');
+                }
+            });
+        });
+    });
+
+    // Toggle function for showing/hiding the facial data update form
+    function toggleUpdateForm() {
+        const updateDiv = document.getElementById('updateFacialData');
+        const toggleBtn = document.getElementById('toggleUpdateBtn');
+        const toggleBtnText = document.getElementById('toggleBtnText');
+        const toggleBtnIcon = toggleBtn.querySelector('i');
+        
+        if (updateDiv.style.display === 'none' || updateDiv.style.display === '') {
+            updateDiv.style.display = 'block';
+            toggleBtnText.textContent = 'Cancel';
+            toggleBtnIcon.classList.remove('bi-arrow-clockwise');
+            toggleBtnIcon.classList.add('bi-x');
+            toggleBtn.classList.remove('btn-warning');
+            toggleBtn.classList.add('btn-secondary');
+        } else {
+            updateDiv.style.display = 'none';
+            toggleBtnText.textContent = 'Update';
+            toggleBtnIcon.classList.remove('bi-x');
+            toggleBtnIcon.classList.add('bi-arrow-clockwise');
+            toggleBtn.classList.remove('btn-secondary');
+            toggleBtn.classList.add('btn-warning');
+            // Clear any file selection when hiding
+            const fileInput = document.getElementById('face_image');
+            if (fileInput) {
+                fileInput.value = '';
+                removeUploadImage();
+            }
+        }
+    }
+
     // Image preview function for file upload
     function previewImage(input) {
         if (input.files && input.files[0]) {
@@ -198,10 +276,13 @@
 
     // Remove uploaded image preview
     function removeUploadImage() {
-        document.getElementById('face_image').value = '';
-        document.getElementById('imagePreview').style.display = 'none';
+        const fileInput = document.getElementById('face_image');
+        const imagePreview = document.getElementById('imagePreview');
+        if (fileInput) fileInput.value = '';
+        if (imagePreview) imagePreview.style.display = 'none';
     }
 
+    // Modal handling
     document.addEventListener('DOMContentLoaded', function() {
         const faceModal = document.getElementById('faceModal');
         
@@ -213,7 +294,7 @@
 
                 if (modalTitle.textContent === 'Your Registered Face') {
                     // Show upload date
-                    dateP.style.display = 'block';
+                    if (dateP) dateP.style.display = 'block';
                     
                     // Fetch the registered image
                     fetch('/get_face_image/{{ current_user.user_id }}?' + new Date().getTime(), {
@@ -241,16 +322,18 @@
                         image.alt = 'Failed to load image';
                     });
                 } else {
-                    dateP.style.display = 'none';
+                    if (dateP) dateP.style.display = 'none';
                 }
             });
             
             faceModal.addEventListener('hidden.bs.modal', function () {
-                document.getElementById('modalTitle').textContent = 'Your Registered Face';
+                const modalTitle = document.getElementById('modalTitle');
+                if (modalTitle) modalTitle.textContent = 'Your Registered Face';
             });
         }
     });
     
+    // Form submission handling
     document.querySelectorAll('form').forEach(form => {
         form.addEventListener('submit', function(e) {
             const submitBtn = form.querySelector('button[type="submit"]');
@@ -265,6 +348,17 @@
                 }, 30000);
             }
         });
+    });
+
+    // Prevent Bootstrap collapse conflicts
+    document.addEventListener('DOMContentLoaded', function() {
+        // Remove any existing Bootstrap collapse data attributes that might conflict
+        const updateDiv = document.getElementById('updateFacialData');
+        if (updateDiv) {
+            updateDiv.removeAttribute('data-bs-toggle');
+            updateDiv.removeAttribute('data-bs-target');
+            updateDiv.classList.remove('collapse');
+        }
     });
 </script>
 
@@ -292,6 +386,25 @@
     .position-relative .btn {
         margin-left: -8px;
         margin-top: -8px;
+    }
+    
+    .input-group .btn {
+        border-left: none;
+    }
+    
+    .input-group .form-control:focus + .btn {
+        border-color: #86b7fe;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+    }
+
+    /* Ensure the facial data section stays visible */
+    #updateFacialData {
+        transition: none !important;
+    }
+    
+    /* Remove any collapsing animations that might interfere */
+    .collapsing {
+        transition: none !important;
     }
 </style>
 {% endblock %}

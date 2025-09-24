@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Bulk Import Users{% endblock %}
+{% block content %}
+<h1>Bulk Import Users</h1>
+<p>Upload a CSV with columns: full_name, email, role (student/lecturer), student_number (for students), username (for lecturers), password</p>
+<form method="POST" enctype="multipart/form-data">
+    {{ form.hidden_tag() }}
+    <div class="form-group">
+        {{ form.file.label }} {{ form.file }}
+    </div>
+    {{ form.submit(class="btn btn-primary") }}
+</form>
+{% endblock %}

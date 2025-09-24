@@ -8,7 +8,7 @@
                 <h3 class="text-center">Sign Up</h3>
             </div>
             <div class="card-body">
-                <form method="POST" action="">
+                <form method="POST" action="" id="signupForm">
                     {{ form.hidden_tag() }}
                     <div class="row">
                         <div class="col-md-6 mb-3">
@@ -20,7 +20,13 @@
                         </div>
                         <div class="col-md-6 mb-3">
                             {{ form.email.label(class="form-label") }}
-                            {{ form.email(class="form-control") }}
+                            {{ form.email(class="form-control", id="email") }}
+                            <div id="emailHelp" class="form-text">
+                                Please use your DUT email (@dut4life.ac.za or @dut.ac.za)
+                            </div>
+                            <div id="emailValidation" class="invalid-feedback">
+                                Please use a valid DUT email address
+                            </div>
                             {% for error in form.email.errors %}
                                 <div class="text-danger">{{ error }}</div>
                             {% endfor %}
@@ -29,7 +35,7 @@
                     
                     <div class="mb-3">
                         {{ form.role.label(class="form-label") }}
-                        {{ form.role(class="form-select") }}
+                        {{ form.role(class="form-select", id="role") }}
                         {% for error in form.role.errors %}
                             <div class="text-danger">{{ error }}</div>
                         {% endfor %}
@@ -37,7 +43,13 @@
                     
                     <div id="student_number_field" class="mb-3" style="display: none;">
                         {{ form.student_number.label(class="form-label") }}
-                        {{ form.student_number(class="form-control") }}
+                        {{ form.student_number(class="form-control", id="student_number") }}
+                        <div id="studentNumberHelp" class="form-text">
+                            Student number must be 8 characters long (starting with 22 followed by 6 digits)
+                        </div>
+                        <div id="studentNumberValidation" class="invalid-feedback">
+                            Student number must be 8 characters long and start with 22
+                        </div>
                         {% for error in form.student_number.errors %}
                             <div class="text-danger">{{ error }}</div>
                         {% endfor %}
@@ -45,23 +57,46 @@
                     
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            {{ form.password.label(class="form-label") }}
-                            {{ form.password(class="form-control") }}
-                            {% for error in form.password.errors %}
-                                <div class="text-danger">{{ error }}</div>
-                            {% endfor %}
+                            <div class="form-group">
+                                {{ form.password.label(class="form-label") }}
+                                <div class="input-group">
+                                    {{ form.password(class="form-control", id="password") }}
+                                    <button type="button" class="btn btn-outline-secondary toggle-password" data-target="password">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                                <div id="passwordHelp" class="form-text">
+                                    Password must be at least 8 characters long
+                                </div>
+                                <div id="passwordValidation" class="invalid-feedback">
+                                    Password must be at least 8 characters long
+                                </div>
+                                {% for error in form.password.errors %}
+                                    <div class="text-danger">{{ error }}</div>
+                                {% endfor %}
+                            </div>
                         </div>
                         <div class="col-md-6 mb-3">
-                            {{ form.confirm_password.label(class="form-label") }}
-                            {{ form.confirm_password(class="form-control") }}
-                            {% for error in form.confirm_password.errors %}
-                                <div class="text-danger">{{ error }}</div>
-                            {% endfor %}
+                            <div class="form-group">
+                                {{ form.confirm_password.label(class="form-label") }}
+                                <div class="input-group">
+                                    {{ form.confirm_password(class="form-control", id="confirm_password") }}
+                                    <button type="button" class="btn btn-outline-secondary toggle-password" data-target="confirm_password">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                                <div id="passwordMatch" class="invalid-feedback">
+                                    Passwords do not match
+                                </div>
+                                {% for error in form.confirm_password.errors %}
+                                    <div class="text-danger">{{ error }}</div>
+                                {% endfor %}
+                            </div>
                         </div>
                     </div>
                     
                     <div class="d-grid">
-                        {{ form.submit(class="btn btn-primary") }}
+                        <button type="submit" class="btn btn-primary" id="submitButton">Sign Up</button>
                     </div>
                 </form>
                 <div class="mt-3 text-center">
@@ -76,20 +111,156 @@
     document.addEventListener('DOMContentLoaded', function() {
         const roleSelect = document.getElementById('role');
         const studentNumberField = document.getElementById('student_number_field');
+        const emailInput = document.getElementById('email');
+        const studentNumberInput = document.getElementById('student_number');
+        const passwordInput = document.getElementById('password');
+        const confirmPasswordInput = document.getElementById('confirm_password');
+        const submitButton = document.getElementById('submitButton');
+        const signupForm = document.getElementById('signupForm');
         
-        if (roleSelect && studentNumberField) {
-            function toggleStudentNumberField() {
-                if (roleSelect.value === 'student') {
-                    studentNumberField.style.display = 'block';
+        // Password visibility toggle
+        document.querySelectorAll('.toggle-password').forEach(button => {
+            button.addEventListener('click', function() {
+                const targetId = this.getAttribute('data-target');
+                const targetInput = document.getElementById(targetId);
+                const icon = this.querySelector('i');
+                
+                if (targetInput.type === 'password') {
+                    targetInput.type = 'text';
+                    icon.classList.remove('bi-eye');
+                    icon.classList.add('bi-eye-slash');
                 } else {
-                    studentNumberField.style.display = 'none';
+                    targetInput.type = 'password';
+                    icon.classList.remove('bi-eye-slash');
+                    icon.classList.add('bi-eye');
                 }
+            });
+        });
+        
+        // Toggle student number field based on role
+        function toggleStudentNumberField() {
+            if (roleSelect.value === 'student') {
+                studentNumberField.style.display = 'block';
+            } else {
+                studentNumberField.style.display = 'none';
             }
-  
-            toggleStudentNumberField();
-
-            roleSelect.addEventListener('change', toggleStudentNumberField);
+            validateForm();
         }
+        
+        // Validate DUT email domain
+        function validateEmail() {
+            const email = emailInput.value.trim();
+            const isValid = email.endsWith('@dut4life.ac.za') || email.endsWith('@dut.ac.za');
+            
+            if (email && !isValid) {
+                emailInput.classList.add('is-invalid');
+                return false;
+            } else {
+                emailInput.classList.remove('is-invalid');
+                return true;
+            }
+        }
+        
+        // Validate student number (8 characters, starts with 22)
+        function validateStudentNumber() {
+            if (roleSelect.value !== 'student') return true;
+            
+            const studentNumber = studentNumberInput.value.trim();
+            const isValid = studentNumber.length === 8 && studentNumber.startsWith('22');
+            
+            if (studentNumber && !isValid) {
+                studentNumberInput.classList.add('is-invalid');
+                return false;
+            } else {
+                studentNumberInput.classList.remove('is-invalid');
+                return true;
+            }
+        }
+        
+        // Validate password match
+        function validatePasswordMatch() {
+            const password = passwordInput.value;
+            const confirmPassword = confirmPasswordInput.value;
+            const isValid = password === confirmPassword;
+            
+            if (confirmPassword && !isValid) {
+                confirmPasswordInput.classList.add('is-invalid');
+                return false;
+            } else {
+                confirmPasswordInput.classList.remove('is-invalid');
+                return true;
+            }
+        }
+        
+        // Validate password length (at least 8 characters)
+        function validatePassword() {
+            const password = passwordInput.value;
+            const isValid = password.length >= 8;
+            
+            if (password && !isValid) {
+                passwordInput.classList.add('is-invalid');
+                return false;
+            } else {
+                passwordInput.classList.remove('is-invalid');
+                return true;
+            }
+        }
+        
+        // Main form validation
+        function validateForm() {
+            const isEmailValid = validateEmail();
+            const isStudentNumberValid = validateStudentNumber();
+            const isPasswordValid = validatePassword();
+            const isPasswordMatchValid = validatePasswordMatch();
+            
+            // For students, all validations must pass
+            // For lecturers, only email and password validations must pass
+            if (roleSelect.value === 'student') {
+                return isEmailValid && isStudentNumberValid && isPasswordValid && isPasswordMatchValid;
+            } else {
+                return isEmailValid && isPasswordValid && isPasswordMatchValid;
+            }
+        }
+        
+        // Update submit button state
+        function updateSubmitButton() {
+            const isValid = validateForm();
+            submitButton.disabled = !isValid;
+        }
+        
+        // Event listeners
+        roleSelect.addEventListener('change', function() {
+            toggleStudentNumberField();
+            updateSubmitButton();
+        });
+        
+        emailInput.addEventListener('input', updateSubmitButton);
+        studentNumberInput.addEventListener('input', updateSubmitButton);
+        passwordInput.addEventListener('input', updateSubmitButton);
+        confirmPasswordInput.addEventListener('input', updateSubmitButton);
+        
+        // Form submission prevention
+        signupForm.addEventListener('submit', function(e) {
+            if (!validateForm()) {
+                e.preventDefault();
+                alert('Please fix the validation errors before submitting.');
+            }
+        });
+        
+        // Initial setup
+        toggleStudentNumberField();
+        updateSubmitButton();
     });
 </script>
+
+<style>
+    .input-group .btn {
+        border-left: none;
+    }
+    
+    .input-group .form-control:focus + .btn {
+        border-color: #86b7fe;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+    }
+</style>
 {% endblock %}

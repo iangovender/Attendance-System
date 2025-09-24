@@ -10,37 +10,87 @@
             </div>
             <div class="card-body">
                 <p>You are logged in as a student.</p>
-                <div class="row mt-4">
+                
+                <!-- Overall Attendance Stats -->
+                <div class="row mb-4">
                     <div class="col-md-4">
-                        <div class="card text-center">
+                        <div class="card text-center bg-primary text-white">
                             <div class="card-body">
-                                <h5 class="card-title">My Modules</h5>
-                                <p class="card-text">View your enrolled modules</p>
-                                <a href="#" class="btn btn-primary">View Modules</a>
+                                <h5 class="card-title">Overall Attendance</h5>
+                                <h1>{{ overall_attendance }}%</h1>
+                                <p class="mb-0">{{ total_classes_attended }} of {{ total_classes }} classes</p>
                             </div>
                         </div>
                     </div>
                     <div class="col-md-4">
-                        <div class="card text-center">
+                        <div class="card text-center bg-success text-white">
                             <div class="card-body">
-                                <h5 class="card-title">My Attendance</h5>
-                                <p class="card-text">View your attendance records</p>
-                                <a href="#" class="btn btn-primary">View Attendance</a>
+                                <h5 class="card-title">Enrolled Modules</h5>
+                                <h1>{{ modules_data|length }}</h1>
+                                <p class="mb-0">Modules this semester</p>
                             </div>
                         </div>
                     </div>
                     <div class="col-md-4">
-                        <div class="card text-center">
+                        <div class="card text-center bg-info text-white">
                             <div class="card-body">
-                                <h5 class="card-title">My Profile</h5>
-                                <p class="card-text">Manage your profile information</p>
-                                <a href="{{ url_for('profile') }}" class="btn btn-primary">View Profile</a>
+                                <h5 class="card-title">Facial Data</h5>
+                                <h1>{% if current_user.facial_data %}✓{% else %}✗{% endif %}</h1>
+                                <p class="mb-0">{% if current_user.facial_data %}Registered{% else %}Not Registered{% endif %}</p>
                             </div>
                         </div>
                     </div>
                 </div>
+
+                <!-- Action Cards -->
+                <div class="row mt-4">
+                    <div class="col-md-6">
+                        <div class="card text-center h-100">
+                            <div class="card-body d-flex flex-column">
+                                <h5 class="card-title">My Attendance</h5>
+                                <p class="card-text flex-grow-1">View detailed attendance records for all your classes with module breakdown</p>
+                                <a href="{{ url_for('student_attendance') }}" class="btn btn-primary mt-auto">View Attendance</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card text-center h-100">
+                            <div class="card-body d-flex flex-column">
+                                <h5 class="card-title">My Profile</h5>
+                                <p class="card-text flex-grow-1">Manage your profile information and facial recognition data</p>
+                                <a href="{{ url_for('profile') }}" class="btn btn-primary mt-auto">View Profile</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% if modules_data %}
+                {% else %}
+                <div class="alert alert-warning mt-4">
+                    <h5>No Modules Enrolled</h5>
+                    <p class="mb-0">You are not currently enrolled in any modules. Please contact your administrator.</p>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
 </div>
+
+<style>
+    .progress {
+        background-color: #e9ecef;
+        border-radius: 0.375rem;
+    }
+    .progress-bar {
+        border-radius: 0.375rem;
+        font-size: 0.75rem;
+        line-height: 20px;
+    }
+    .card {
+        transition: transform 0.2s ease-in-out;
+    }
+    .card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+</style>
 {% endblock %}

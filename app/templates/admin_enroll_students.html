@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Enroll Students in Module{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card card-custom">
+                <div class="card-header card-header-custom">
+                    <h3 class="mb-0">Enroll Students in Module</h3>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        {{ form.hidden_tag() }}
+                        
+                        <div class="mb-3">
+                            {{ form.module_id.label(class="form-label") }}
+                            {{ form.module_id(class="form-select") }}
+                            {% if form.module_id.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.module_id.errors %}
+                                        <small>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-3">
+                            {{ form.student_ids.label(class="form-label") }}
+                            <div class="form-text">Hold Ctrl/Cmd to select multiple students</div>
+                            {{ form.student_ids(class="form-select", size=8) }}
+                            {% if form.student_ids.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.student_ids.errors %}
+                                        <small>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <a href="{{ url_for('admin_list_modules') }}" class="btn btn-secondary me-md-2">Cancel</a>
+                            {{ form.submit(class="btn btn-primary-custom") }}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
