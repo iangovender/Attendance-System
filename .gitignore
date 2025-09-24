@@ -8,12 +8,3 @@ __pycache__/
 *.pyc
 *.pyo
 *.pyd
-.Python
-env/
-venv/
-.venv/
-.env
-*.sqlite
-*.db
-migrations/versions/*.pyc
-.DS_Stor
