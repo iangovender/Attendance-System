@@ -1,3 +1,4 @@
+# routes.py - UPDATED
 from flask import jsonify, render_template, redirect, url_for, flash, request, send_file, make_response
 from app import app, db
 from app.models import User, Role, FacialData, ClassSession, Module, Attendance, AttendanceStatus, Assignment, Enrollment
@@ -6,7 +7,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 import os
 from werkzeug.utils import secure_filename
-from app.facial_recognition import capture_face, verify_face
+from app.facial_recognition import recognize_face_from_image, verify_face, NumpyEncoder
 from datetime import datetime, timezone, date
 from config import Config
 import base64
@@ -15,6 +16,9 @@ import calendar
 from collections import defaultdict
 import io
 import csv
+import cv2
+from datetime import datetime, timezone, date
+import json
 
 # Get the absolute path to the facial_data folder
 BASE_DIR = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
@@ -26,49 +30,6 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
-
-@app.route('/capture_face', methods=['POST'])
-@login_required
-def capture_face_route():
-    if current_user.role != Role.student:
-        flash('Only students can capture facial data.', 'danger')
-        return redirect(url_for('profile'))
-    
-    if not current_user.student_number:
-        flash('Student number is required for facial data capture.', 'danger')
-        return redirect(url_for('profile'))
-    
-    # Capture face using webcam
-    filename, message = capture_face(current_user.user_id, current_user.student_number, UPLOAD_FOLDER)
-    
-    if filename:
-        # Check if user already has facial data
-        existing_data = FacialData.query.filter_by(student_id=current_user.user_id).first()
-        
-        if existing_data:
-            # Remove old image file if it exists and is different from new one
-            if existing_data.image_path != filename:
-                old_filepath = os.path.join(UPLOAD_FOLDER, existing_data.image_path)
-                if os.path.exists(old_filepath):
-                    os.remove(old_filepath)
-            
-            existing_data.image_path = filename
-            existing_data.uploaded_at = datetime.now(timezone.utc).astimezone()
-            db.session.commit()
-            flash('Facial data updated successfully!', 'success')
-        else:
-            facial_data = FacialData(
-                student_id=current_user.user_id,
-                image_path=filename,
-                uploaded_at=datetime.now(timezone.utc).astimezone()
-            )
-            db.session.add(facial_data)
-            db.session.commit()
-            flash('Facial data saved successfully!', 'success')
-    else:
-        flash(f'Failed to capture face: {message}', 'danger')
-    
-    return redirect(url_for('profile'))
 
 @app.route('/upload_face', methods=['POST'])
 @login_required
@@ -289,7 +250,101 @@ def student_dashboard():
     if current_user.role != Role.student:
         flash('Access denied. Student privileges required.', 'danger')
         return redirect(url_for('home'))
-    return render_template('student_dashboard.html')
+    
+    # Get enrolled modules for the student
+    enrolled_modules = Enrollment.query.filter_by(student_id=current_user.user_id).all()
+    modules_data = []
+    
+    for enrollment in enrolled_modules:
+        module = enrollment.module
+        # Get attendance stats for this module - ONLY classes for this module
+        classes = ClassSession.query.filter_by(module_id=module.module_id).all()
+        class_ids = [c.class_id for c in classes]
+        
+        total_sessions = len(class_ids)
+        present_count = Attendance.query.filter(
+            Attendance.student_id == current_user.user_id,
+            Attendance.class_id.in_(class_ids),
+            Attendance.attendance_status == AttendanceStatus.present
+        ).count()
+        
+        attendance_percent = round((present_count / total_sessions * 100) if total_sessions > 0 else 0, 2)
+        
+        modules_data.append({
+            'module_code': module.module_code,
+            'module_name': module.module_name,
+            'total_sessions': total_sessions,
+            'present_count': present_count,
+            'attendance_percent': attendance_percent
+        })
+    
+    # Get overall attendance stats - ONLY for enrolled modules
+    enrolled_module_ids = [em.module_id for em in enrolled_modules]
+    enrolled_classes = ClassSession.query.filter(ClassSession.module_id.in_(enrolled_module_ids)).all() if enrolled_module_ids else []
+    enrolled_class_ids = [c.class_id for c in enrolled_classes]
+    
+    all_classes_attended = Attendance.query.filter(
+        Attendance.student_id == current_user.user_id, 
+        Attendance.attendance_status == AttendanceStatus.present,
+        Attendance.class_id.in_(enrolled_class_ids) if enrolled_class_ids else False
+    ).count()
+    
+    all_classes_total = len(enrolled_class_ids)
+    overall_attendance = round((all_classes_attended / all_classes_total * 100) if all_classes_total > 0 else 0, 2)
+    
+    return render_template('student_dashboard.html', 
+                          modules_data=modules_data,
+                          overall_attendance=overall_attendance,
+                          total_classes_attended=all_classes_attended,
+                          total_classes=all_classes_total)
+
+@app.route('/student/attendance')
+@login_required
+def student_attendance():
+    if current_user.role != Role.student:
+        flash('Access denied. Student privileges required.', 'danger')
+        return redirect(url_for('home'))
+    
+    # Get enrolled module IDs for this student
+    enrolled_module_ids = [em.module_id for em in Enrollment.query.filter_by(student_id=current_user.user_id).all()]
+    
+    # Get all attendance records for the student - ONLY for enrolled modules
+    if enrolled_module_ids:
+        # Get class IDs for enrolled modules
+        enrolled_class_ids = [c.class_id for c in ClassSession.query.filter(ClassSession.module_id.in_(enrolled_module_ids)).all()]
+        
+        if enrolled_class_ids:
+            attendance_records = Attendance.query.filter(
+                Attendance.student_id == current_user.user_id,
+                Attendance.class_id.in_(enrolled_class_ids)
+            ).order_by(Attendance.timestamp.desc()).all()
+        else:
+            attendance_records = []
+    else:
+        attendance_records = []
+    
+    # Group by module for summary
+    module_attendance = {}
+    for record in attendance_records:
+        module_code = record.class_session.module.module_code
+        if module_code not in module_attendance:
+            module_attendance[module_code] = {
+                'module_name': record.class_session.module.module_name,
+                'total': 0,
+                'present': 0
+            }
+        
+        module_attendance[module_code]['total'] += 1
+        if record.attendance_status == AttendanceStatus.present:
+            module_attendance[module_code]['present'] += 1
+    
+    # Calculate percentages
+    for module_code, data in module_attendance.items():
+        data['percentage'] = round((data['present'] / data['total'] * 100) if data['total'] > 0 else 0, 2)
+    
+    return render_template('student_attendance.html', 
+                          attendance_records=attendance_records,
+                          module_attendance=module_attendance)
 
 @app.route('/profile', methods=['GET', 'POST'])
 @login_required
@@ -429,9 +484,324 @@ def lecturer_calendar():
     
     prev_month = month - 1
     prev_year = year
+    if prev_month < 1:
+        prev_month = 12
+        prev_year -= 1
+    
     next_month = month + 1
     next_year = year
+    if next_month > 12:
+        next_month = 1
+        next_year += 1
     
-    return render_template('calendar.html', cal=cal, year=year, month=month, month_name=calendar.month_name[month],
-                           classes_by_day=classes_by_day, prev_month=prev_month, prev_year=prev_year,
-                           next_month=next_month, next_year=next_year)
+    month_name = calendar.month_name[month]
+    
+    return render_template('calendar.html', 
+                         cal=cal, 
+                         classes_by_day=classes_by_day,
+                         year=year, 
+                         month=month,
+                         month_name=month_name,
+                         today=today,
+                         prev_year=prev_year,
+                         prev_month=prev_month,
+                         next_year=next_year,
+                         next_month=next_month)
+
+def is_session_ended(class_session):
+    """Check if a class session has ended (with proper timezone handling)"""
+    current_time = datetime.now(timezone.utc).astimezone()
+    
+    # Create datetime objects for comparison
+    class_date = class_session.class_date
+    class_end_time = class_session.end_time
+    
+    # Combine date and time, assume they are in the same timezone as current time
+    class_end_datetime = datetime.combine(class_date, class_end_time)
+    class_end_datetime = class_end_datetime.replace(tzinfo=current_time.tzinfo)
+    
+    return current_time > class_end_datetime
+
+def is_session_active(class_session):
+    """Check if a class session is currently active"""
+    current_time = datetime.now(timezone.utc).astimezone()
+    
+    # Create datetime objects for comparison
+    class_date = class_session.class_date
+    class_start_time = class_session.start_time
+    class_end_time = class_session.end_time
+    
+    # Combine date and time
+    class_start_datetime = datetime.combine(class_date, class_start_time)
+    class_start_datetime = class_start_datetime.replace(tzinfo=current_time.tzinfo)
+    
+    class_end_datetime = datetime.combine(class_date, class_end_time)
+    class_end_datetime = class_end_datetime.replace(tzinfo=current_time.tzinfo)
+    
+    return class_start_datetime <= current_time <= class_end_datetime
+
+@app.route('/lecturer/attendance_scanner')
+@login_required
+def lecturer_attendance_scanner():
+    if current_user.role != Role.lecturer:
+        flash('Access denied. Lecturer privileges required.', 'danger')
+        return redirect(url_for('home'))
+    
+    # Get today's classes for this lecturer
+    today = date.today()
+    
+    # Only show classes that haven't ended yet
+    todays_classes = ClassSession.query.filter_by(
+        lecturer_id=current_user.user_id,
+        class_date=today
+    ).order_by(ClassSession.start_time).all()
+    
+    # Filter out classes that have ended
+    active_classes = []
+    for class_session in todays_classes:
+        if not is_session_ended(class_session):
+            # Get enrollment count
+            enrollment_count = Enrollment.query.filter_by(module_id=class_session.module_id).count()
+            
+            # Get facial data count for enrolled students
+            enrollments = Enrollment.query.filter_by(module_id=class_session.module_id).all()
+            student_ids = [enrollment.student_id for enrollment in enrollments]
+            facial_data_count = FacialData.query.filter(FacialData.student_id.in_(student_ids)).count() if student_ids else 0
+            
+            # Get attendance count for this SPECIFIC class session
+            attendance_count = Attendance.query.filter_by(class_id=class_session.class_id).count()
+            
+            # Check if session is currently active
+            session_active = is_session_active(class_session)
+            
+            active_classes.append({
+                'class_session': class_session,
+                'enrollment_count': enrollment_count,
+                'facial_data_count': facial_data_count,
+                'attendance_count': attendance_count,
+                'session_active': session_active
+            })
+    
+    return render_template('attendance_scanner.html', classes_data=active_classes)
+
+@app.route('/lecturer/browser_face_scan/<int:class_id>')
+@login_required
+def browser_face_scan(class_id):
+    """Browser face scanner with session time validation"""
+    if current_user.role != Role.lecturer:
+        flash('Access denied', 'danger')
+        return redirect(url_for('lecturer_attendance_scanner'))
+    
+    class_session = ClassSession.query.get(class_id)
+    if not class_session or class_session.lecturer_id != current_user.user_id:
+        flash('Class not found', 'danger')
+        return redirect(url_for('lecturer_attendance_scanner'))
+    
+    # Check if class session has ended
+    is_session_ended_flag = is_session_ended(class_session)
+    
+    # Check if session is currently active
+    is_session_active_flag = is_session_active(class_session)
+    
+    # Get current time for display
+    now = datetime.now(timezone.utc).astimezone()
+    
+    # Get class info for display
+    class_info = f"{class_session.module.module_code} - {class_session.class_type.value.title()} on {class_session.class_date} at {class_session.start_time.strftime('%H:%M')}"
+    
+    return render_template('browser_face_scanner.html', 
+                         class_session=class_session,
+                         class_info=class_info,
+                         is_session_ended=is_session_ended_flag,
+                         is_session_active=is_session_active_flag,
+                         now=now)  # Add this line
+
+@app.route('/lecturer/get_student_faces')
+@login_required
+def get_student_faces():
+    if current_user.role != Role.lecturer:
+        return jsonify({'success': False, 'message': 'Access denied'})
+    
+    class_id = request.args.get('class_id')
+    if not class_id:
+        return jsonify({'success': False, 'message': 'Class ID required'})
+    
+    class_session = ClassSession.query.get(class_id)
+    if not class_session or class_session.lecturer_id != current_user.user_id:
+        return jsonify({'success': False, 'message': 'Class not found'})
+    
+    # Get enrolled students with facial data
+    enrollments = Enrollment.query.filter_by(module_id=class_session.module_id).all()
+    students_data = []
+    
+    for enrollment in enrollments:
+        student = enrollment.student
+        facial_data = FacialData.query.filter_by(student_id=student.user_id).first()
+        
+        student_info = {
+            'user_id': student.user_id,
+            'name': student.full_name,
+            'student_number': student.student_number,
+            'has_face_data': facial_data is not None
+        }
+        
+        # Load face image data if available
+        if facial_data:
+            filepath = os.path.join(UPLOAD_FOLDER, facial_data.image_path)
+            if os.path.exists(filepath):
+                try:
+                    # Read and encode the image
+                    with open(filepath, "rb") as image_file:
+                        encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
+                        student_info['faceData'] = f"data:image/jpeg;base64,{encoded_string}"
+                except Exception as e:
+                    print(f"Error loading face image: {e}")
+                    
+                # Try to read image data directly if previous open failed
+                try:
+                    with open(filepath, "rb") as image_file:
+                        image_data = image_file.read()
+                    if len(image_data) > 0:
+                        encoded_string = base64.b64encode(image_data).decode('utf-8')
+                        student_info['faceData'] = f"data:image/jpeg;base64,{encoded_string}"
+                    else:
+                        print(f"Empty image file for student {student.student_number}")
+                        student_info['has_face_data'] = False
+                except Exception as e2:
+                    print(f"Error loading face image for {student.student_number}: {e2}")
+                    student_info['has_face_data'] = False
+        
+        students_data.append(student_info)
+    
+    return jsonify({'success': True, 'students': students_data})
+
+@app.route('/lecturer/mark_attendance_manual', methods=['POST'])
+@login_required
+def mark_attendance_manual():
+    if current_user.role != Role.lecturer:
+        return jsonify({'success': False, 'message': 'Access denied'})
+    
+    data = request.get_json()
+    student_id = data.get('student_id')
+    class_id = data.get('class_id')
+    status = data.get('status', 'present')
+    
+    # Check if attendance already exists
+    existing_attendance = Attendance.query.filter_by(
+        student_id=student_id,
+        class_id=class_id
+    ).first()
+    
+    if existing_attendance:
+        existing_attendance.attendance_status = AttendanceStatus.present if status == 'present' else AttendanceStatus.absent
+        existing_attendance.timestamp = datetime.now(timezone.utc).astimezone()
+    else:
+        attendance = Attendance(
+            student_id=student_id,
+            class_id=class_id,
+            attendance_status=AttendanceStatus.present if status == 'present' else AttendanceStatus.absent,
+            timestamp=datetime.now(timezone.utc).astimezone()
+        )
+        db.session.add(attendance)
+    
+    db.session.commit()
+    
+    student = User.query.get(student_id)
+    return jsonify({
+        'success': True,
+        'message': f'Attendance marked for {student.full_name}',
+        'student_name': student.full_name,
+        'student_number': student.student_number
+    })
+
+@app.route('/lecturer/recognize_face', methods=['POST'])
+@login_required
+def recognize_face():
+    """Recognize face from captured image and mark attendance"""
+    if current_user.role != Role.lecturer:
+        return jsonify({'success': False, 'message': 'Access denied'})
+    
+    try:
+        data = request.get_json()
+        image_data = data.get('image_data')
+        class_id = data.get('class_id')
+        
+        if not image_data or not class_id:
+            return jsonify({'success': False, 'message': 'Missing image data or class ID'})
+        
+        # Use the facial recognition function
+        result = recognize_face_from_image(image_data, class_id)
+        return jsonify(result)
+        
+    except Exception as e:
+        print(f"Error in recognize_face: {str(e)}")
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+@app.route('/lecturer/get_enrolled_students')
+@login_required
+def get_enrolled_students():
+    """Get enrolled students for a specific class session"""
+    if current_user.role != Role.lecturer:
+        return jsonify([])
+    
+    class_id = request.args.get('class_id')
+    if not class_id:
+        return jsonify([])
+    
+    try:
+        class_session = ClassSession.query.get(class_id)
+        if not class_session or class_session.lecturer_id != current_user.user_id:
+            return jsonify([])
+        
+        # Get enrollments for this module
+        enrollments = Enrollment.query.filter_by(module_id=class_session.module_id).all()
+        
+        students = []
+        for enrollment in enrollments:
+            student = enrollment.student
+            students.append({
+                'user_id': student.user_id,
+                'student_number': student.student_number,
+                'full_name': student.full_name,
+                'email': student.email
+            })
+        
+        return jsonify(students)
+        
+    except Exception as e:
+        print(f"Error getting enrolled students: {str(e)}")
+        return jsonify([])
+    
+@app.route('/lecturer/get_existing_attendance')
+@login_required
+def get_existing_attendance():
+    """Get existing attendance records for a specific class session"""
+    if current_user.role != Role.lecturer:
+        return jsonify([])
+    
+    class_id = request.args.get('class_id')
+    if not class_id:
+        return jsonify([])
+    
+    try:
+        class_session = ClassSession.query.get(class_id)
+        if not class_session or class_session.lecturer_id != current_user.user_id:
+            return jsonify([])
+        
+        # Get existing attendance records
+        existing_attendance = Attendance.query.filter_by(class_id=class_id).all()
+        
+        attendance_data = []
+        for att in existing_attendance:
+            attendance_data.append({
+                'student_id': att.student_id,
+                'student_name': att.student.full_name,
+                'student_number': att.student.student_number,
+                'timestamp': att.timestamp.isoformat() if att.timestamp else None
+            })
+        
+        return jsonify(attendance_data)
+        
+    except Exception as e:
+        print(f"Error getting existing attendance: {str(e)}")
+        return jsonify([])

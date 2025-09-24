@@ -12,55 +12,69 @@
                 <p>You are logged in as a lecturer.</p>
                 <div class="row mt-4">
                     <div class="col-md-4">
-                        <div class="card text-center bg-primary text-white">
-                            <div class="card-body">
+                        <div class="card text-center bg-primary text-white h-100">
+                            <div class="card-body d-flex flex-column">
                                 <h5 class="card-title">Total Classes</h5>
                                 <h1>{{ total_classes }}</h1>
+                                <p class="mb-0 mt-auto">Classes taught</p>
                             </div>
                         </div>
                     </div>
                     <div class="col-md-4">
-                        <div class="card text-center bg-success text-white">
-                            <div class="card-body">
+                        <div class="card text-center bg-success text-white h-100">
+                            <div class="card-body d-flex flex-column">
                                 <h5 class="card-title">Total Students</h5>
                                 <h1>{{ total_students }}</h1>
+                                <p class="mb-0 mt-auto">Enrolled students</p>
                             </div>
                         </div>
                     </div>
                     <div class="col-md-4">
-                        <div class="card text-center bg-info text-white">
-                            <div class="card-body">
+                        <div class="card text-center bg-info text-white h-100">
+                            <div class="card-body d-flex flex-column">
                                 <h5 class="card-title">Average Attendance</h5>
                                 <h1>{{ avg_attendance }}%</h1>
+                                <p class="mb-0 mt-auto">Overall attendance rate</p>
                             </div>
                         </div>
                     </div>
                 </div>
                 <div class="row mt-4">
-                    <div class="col-md-4">
-                        <div class="card text-center">
-                            <div class="card-body">
+                    <div class="col-md-4 mb-3">
+                        <div class="card text-center h-100">
+                            <div class="card-body d-flex flex-column">
                                 <h5 class="card-title">View Attendance</h5>
-                                <p class="card-text">View attendance by class or student</p>
-                                <a href="{{ url_for('lecturer_view_attendance') }}" class="btn btn-primary">Go to Attendance</a>
+                                <p class="card-text flex-grow-1">View attendance by class or student</p>
+                                <a href="{{ url_for('lecturer_view_attendance') }}" class="btn btn-primary mt-auto">Go to Attendance</a>
                             </div>
                         </div>
                     </div>
-                    <div class="col-md-4">
-                        <div class="card text-center">
-                            <div class="card-body">
+                    <div class="col-md-4 mb-3">
+                        <div class="card text-center h-100">
+                            <div class="card-body d-flex flex-column">
                                 <h5 class="card-title">Allocate Marks</h5>
-                                <p class="card-text">Calculate attendance-based marks</p>
-                                <a href="{{ url_for('lecturer_allocate_marks') }}" class="btn btn-primary">Allocate Marks</a>
+                                <p class="card-text flex-grow-1">Calculate attendance-based marks</p>
+                                <a href="{{ url_for('lecturer_allocate_marks') }}" class="btn btn-primary mt-auto">Allocate Marks</a>
                             </div>
                         </div>
                     </div>
-                    <div class="col-md-4">
-                        <div class="card text-center">
-                            <div class="card-body">
+                    <div class="col-md-4 mb-3">
+                        <div class="card text-center h-100">
+                            <div class="card-body d-flex flex-column">
                                 <h5 class="card-title">Calendar View</h5>
-                                <p class="card-text">View scheduled classes on a calendar</p>
-                                <a href="{{ url_for('lecturer_calendar') }}" class="btn btn-primary">View Calendar</a>
+                                <p class="card-text flex-grow-1">View scheduled classes on a calendar</p>
+                                <a href="{{ url_for('lecturer_calendar') }}" class="btn btn-primary mt-auto">View Calendar</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="card text-center h-100">
+                            <div class="card-body d-flex flex-column">
+                                <h5 class="card-title">Attendance Scanner</h5>
+                                <p class="card-text flex-grow-1">Use facial recognition to mark attendance for today's classes</p>
+                                <a href="{{ url_for('lecturer_attendance_scanner') }}" class="btn btn-primary mt-auto">
+                                    <i class="bi bi-camera"></i> Open Scanner
+                                </a>
                             </div>
                         </div>
                     </div>
@@ -69,4 +83,28 @@
         </div>
     </div>
 </div>
+
+<style>
+    .card {
+        transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        border: none;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+    }
+    .bg-primary, .bg-success, .bg-info {
+        border: none;
+    }
+    .card-title {
+        font-size: 1.1rem;
+        font-weight: 600;
+    }
+    .card h1 {
+        font-size: 2.5rem;
+        font-weight: 700;
+        margin: 10px 0;
+    }
+</style>
 {% endblock %}

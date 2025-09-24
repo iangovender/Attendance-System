@@ -40,18 +40,41 @@
                     
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            {{ form.password.label(class="form-label") }}
-                            {{ form.password(class="form-control", placeholder="Leave blank to keep current password") }}
-                            {% for error in form.password.errors %}
-                                <div class="text-danger">{{ error }}</div>
-                            {% endfor %}
+                            <div class="form-group">
+                                {{ form.password.label(class="form-label") }}
+                                <div class="input-group">
+                                    {{ form.password(class="form-control", placeholder="Leave blank to keep current password", id="password") }}
+                                    <button type="button" class="btn btn-outline-secondary toggle-password" data-target="password">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                                <div id="passwordHelp" class="form-text">
+                                    Password must be at least 8 characters long
+                                </div>
+                                <div id="passwordValidation" class="invalid-feedback">
+                                    Password must be at least 8 characters long
+                                </div>
+                                {% for error in form.password.errors %}
+                                    <div class="text-danger">{{ error }}</div>
+                                {% endfor %}
+                            </div>
                         </div>
                         <div class="col-md-6 mb-3">
-                            {{ form.confirm_password.label(class="form-label") }}
-                            {{ form.confirm_password(class="form-control", placeholder="Confirm new password") }}
-                            {% for error in form.confirm_password.errors %}
-                                <div class="text-danger">{{ error }}</div>
-                            {% endfor %}
+                            <div class="form-group">
+                                {{ form.confirm_password.label(class="form-label") }}
+                                <div class="input-group">
+                                    {{ form.confirm_password(class="form-control", placeholder="Confirm new password", id="confirm_password") }}
+                                    <button type="button" class="btn btn-outline-secondary toggle-password" data-target="confirm_password">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                                <div id="passwordMatch" class="invalid-feedback">
+                                    Passwords do not match
+                                </div>
+                                {% for error in form.confirm_password.errors %}
+                                    <div class="text-danger">{{ error }}</div>
+                                {% endfor %}
+                            </div>
                         </div>
                     </div>
                     
@@ -182,6 +205,27 @@
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
+    // Password visibility toggle for profile page
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.toggle-password').forEach(button => {
+            button.addEventListener('click', function() {
+                const targetId = this.getAttribute('data-target');
+                const targetInput = document.getElementById(targetId);
+                const icon = this.querySelector('i');
+                
+                if (targetInput.type === 'password') {
+                    targetInput.type = 'text';
+                    icon.classList.remove('bi-eye');
+                    icon.classList.add('bi-eye-slash');
+                } else {
+                    targetInput.type = 'password';
+                    icon.classList.remove('bi-eye-slash');
+                    icon.classList.add('bi-eye');
+                }
+            });
+        });
+    });
+
     // Image preview function for file upload
     function previewImage(input) {
         if (input.files && input.files[0]) {
@@ -292,6 +336,15 @@
     .position-relative .btn {
         margin-left: -8px;
         margin-top: -8px;
+    }
+    
+    .input-group .btn {
+        border-left: none;
+    }
+    
+    .input-group .form-control:focus + .btn {
+        border-color: #86b7fe;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
     }
 </style>
 {% endblock %}

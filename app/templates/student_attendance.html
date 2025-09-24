@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <h2>My Attendance Records</h2>
+        
+        <!-- Module Summary -->
+        {% if module_attendance %}
+        <div class="card mb-4">
+            <div class="card-header">
+                <h4>Attendance Summary by Module</h4>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    {% for module_code, data in module_attendance.items() %}
+                    <div class="col-md-4 mb-3">
+                        <div class="card">
+                            <div class="card-body text-center">
+                                <h5>{{ module_code }}</h5>
+                                <p class="text-muted small">{{ data.module_name }}</p>
+                                <div class="progress mb-2" style="height: 25px;">
+                                    <div class="progress-bar {% if data.percentage >= 75 %}bg-success{% elif data.percentage >= 50 %}bg-warning{% else %}bg-danger{% endif %}" 
+                                         style="width: '{{ data.percentage }}%'">
+                                        {{ data.percentage }}%
+                                    </div>
+                                </div>
+                                <p class="mb-0">{{ data.present }} of {{ data.total }} classes attended</p>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Detailed Records -->
+        <div class="card">
+            <div class="card-header">
+                <h4>Detailed Attendance Records</h4>
+            </div>
+            <div class="card-body">
+                {% if attendance_records %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Date & Time</th>
+                                <th>Module</th>
+                                <th>Class Type</th>
+                                <th>Status</th>
+                                <th>Location</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for record in attendance_records %}
+                            <tr>
+                                <td>{{ record.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>
+                                    <strong>{{ record.class_session.module.module_code }}</strong><br>
+                                    <small class="text-muted">{{ record.class_session.module.module_name }}</small>
+                                </td>
+                                <td>{{ record.class_session.class_type.value|title }}</td>
+                                <td>
+                                    <span class="badge {% if record.attendance_status.value == 'present' %}bg-success{% else %}bg-danger{% endif %}">
+                                        {{ record.attendance_status.value|title }}
+                                    </span>
+                                </td>
+                                <td>{{ record.class_session.location or 'N/A' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <h5>No Attendance Records Found</h5>
+                    <p class="text-muted">You don't have any attendance records yet.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

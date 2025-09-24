@@ -1,7 +1,7 @@
 from app import app, db
 from app.models import User, Role, Module, Assignment, Enrollment, ClassSession, ClassType, Attendance, AttendanceStatus, FacialData
 from werkzeug.security import generate_password_hash
-from datetime import date, time
+from datetime import date, time, datetime
 
 def seed_database():
     with app.app_context():
@@ -18,23 +18,22 @@ def seed_database():
                 db.session.add(admin)
                 print("Admin created.")
 
-            # Create Lecturer
-            lecturer = User.query.filter_by(email='lecturer@example.com').first()
+            lecturer = User.query.filter_by(email='lecturer@dut.ac.za').first()
             if not lecturer:
                 lecturer = User(
                     full_name='Dr. John Lecturer',
-                    email='lecturer@example.com',
+                    email='lecturer@dut.ac.za',
                     password_hash=generate_password_hash('lectpass'),
                     role=Role.lecturer
                 )
                 db.session.add(lecturer)
                 print("Lecturer created.")
 
-            # Create Students
+            # Create Students with proper student numbers (starting with 22)
             students = []
             for i in range(1, 4):
-                student_number = f'S00{i}'
-                email = f'student{i}@example.com'
+                student_number = f'22{i:06d}'  # 22 followed by 6 digits
+                email = f'student{i}@dut4life.ac.za'
                 student = User.query.filter_by(student_number=student_number).first()
                 if not student:
                     student = User(
@@ -95,12 +94,19 @@ def seed_database():
                 {'date': date(2025, 9, 10), 'start': time(9, 0), 'end': time(10, 0)},  # Wednesday
                 {'date': date(2025, 9, 15), 'start': time(14, 0), 'end': time(15, 0)},  # Monday
                 {'date': date(2025, 9, 20), 'start': time(11, 0), 'end': time(12, 0)},  # Saturday
-                {'date': date(2025, 9, 25), 'start': time(15, 0), 'end': time(16, 0)}   # Thursday
+                {'date': date(2025, 9, 25), 'start': time(15, 0), 'end': time(16, 0)},   # Thursday
+                {'date': date(2025, 9, 24), 'start': time(14, 00), 'end': time(18, 00)}
             ]
 
             class_sessions = []
             for cls in classes:
-                session = ClassSession.query.filter_by(module_id=module.module_id, class_date=cls['date']).first()
+                # Check for existing class with same module, date, AND time
+                session = ClassSession.query.filter_by(
+                    module_id=module.module_id, 
+                    class_date=cls['date'],
+                    start_time=cls['start']
+                ).first()
+                
                 if not session:
                     session = ClassSession(
                         module_id=module.module_id,
@@ -112,35 +118,78 @@ def seed_database():
                         location='Room 101'
                     )
                     db.session.add(session)
-                    print(f"Class on {cls['date']} created.")
+                    print(f"Class on {cls['date']} at {cls['start']} created.")
+                else:
+                    print(f"Class on {cls['date']} at {cls['start']} already exists.")
+                
                 class_sessions.append(session)
-            db.session.commit()
+                db.session.commit()
 
-            # Create Attendance records (default absent, then set some present for variety)
-            for session in class_sessions:
-                for student in students:
-                    att = Attendance.query.filter_by(student_id=student.user_id, class_id=session.class_id).first()
-                    if not att:
-                        att = Attendance(
-                            student_id=student.user_id,
-                            class_id=session.class_id,
-                            attendance_status=AttendanceStatus.absent
-                        )
-                        db.session.add(att)
-            
-            # Set some to present (e.g., Student1 present all, Student2 missed some, Student3 missed more)
-            Attendance.query.filter_by(student_id=students[0].user_id).update({'attendance_status': AttendanceStatus.present})
-            Attendance.query.filter_by(student_id=students[1].user_id, class_id=class_sessions[0].class_id).update({'attendance_status': AttendanceStatus.present})
-            Attendance.query.filter_by(student_id=students[1].user_id, class_id=class_sessions[1].class_id).update({'attendance_status': AttendanceStatus.present})
-            Attendance.query.filter_by(student_id=students[1].user_id, class_id=class_sessions[2].class_id).update({'attendance_status': AttendanceStatus.present})
-            Attendance.query.filter_by(student_id=students[1].user_id, class_id=class_sessions[3].class_id).update({'attendance_status': AttendanceStatus.present})
-            # Student2 absent for last 2
-            Attendance.query.filter_by(student_id=students[2].user_id, class_id=class_sessions[0].class_id).update({'attendance_status': AttendanceStatus.present})
-            Attendance.query.filter_by(student_id=students[2].user_id, class_id=class_sessions[1].class_id).update({'attendance_status': AttendanceStatus.present})
-            # Student3 absent for others
+                # Create Attendance records for past classes only (not today)
+                today = date.today()
+                for session in class_sessions:
+                    # Only create attendance records for past classes
+                    if session.class_date < today:
+                        for student in students:
+                            att = Attendance.query.filter_by(student_id=student.user_id, class_id=session.class_id).first()
+                            if not att:
+                                # Create timestamp based on class date and start time
+                                class_datetime = datetime.combine(session.class_date, session.start_time)
+                                
+                                att = Attendance(
+                                    student_id=student.user_id,
+                                    class_id=session.class_id,
+                                    attendance_status=AttendanceStatus.absent,
+                                    timestamp=class_datetime  # Set to actual class time instead of current time
+                                )
+                                db.session.add(att)
 
-            db.session.commit()
-            print("Attendance records created.")
+                db.session.commit()
+
+                # Set attendance patterns for past classes only
+                # Student1: Present for all past classes
+                for session in class_sessions:
+                    if session.class_date < today:
+                        att = Attendance.query.filter_by(
+                            student_id=students[0].user_id, 
+                            class_id=session.class_id
+                        ).first()
+                        if att:
+                            att.attendance_status = AttendanceStatus.present
+                            # Update timestamp to match class time for present records too
+                            att.timestamp = datetime.combine(session.class_date, session.start_time)
+
+                # Student2: Present for first 4 past classes, absent for others
+                past_sessions = [s for s in class_sessions if s.class_date < today]
+                for i, session in enumerate(past_sessions):
+                    att = Attendance.query.filter_by(
+                        student_id=students[1].user_id, 
+                        class_id=session.class_id
+                    ).first()
+                    if att:
+                        if i < 4:  # Present for first 4 classes
+                            att.attendance_status = AttendanceStatus.present
+                        else:
+                            att.attendance_status = AttendanceStatus.absent
+                        # Set timestamp to match class time
+                        att.timestamp = datetime.combine(session.class_date, session.start_time)
+
+                # Student3: Present for first 2 past classes only
+                for i, session in enumerate(past_sessions):
+                    att = Attendance.query.filter_by(
+                        student_id=students[2].user_id, 
+                        class_id=session.class_id
+                    ).first()
+                    if att:
+                        if i < 2:  # Present for first 2 classes
+                            att.attendance_status = AttendanceStatus.present
+                        else:
+                            att.attendance_status = AttendanceStatus.absent
+                        # Set timestamp to match class time
+                        att.timestamp = datetime.combine(session.class_date, session.start_time)
+
+                db.session.commit()
+            print("Attendance records created for past classes.")
 
             # Optional: Add placeholder facial data for students (since no real images)
             for student in students:
