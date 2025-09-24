@@ -54,6 +54,8 @@
                                        class="btn btn-sm btn-outline-warning">Reset Password</a>
                                     <a href="{{ url_for('admin_enroll_student_in_modules', student_id=student.user_id) }}" 
                                        class="btn btn-sm btn-outline-info">Enroll Modules</a>
+                                    <a href="{{ url_for('admin_student_enrollments', student_id=student.user_id) }}" 
+                                       class="btn btn-sm btn-outline-secondary">View Enrollments</a>
                                 </div>
                             </td>
                         </tr>
@@ -104,6 +106,8 @@
                                        class="btn btn-sm btn-outline-warning">Reset Password</a>
                                     <a href="{{ url_for('admin_assign_modules_to_lecturer', lecturer_id=lecturer.user_id) }}" 
                                        class="btn btn-sm btn-outline-info">Assign Modules</a>
+                                    <a href="{{ url_for('admin_lecturer_assignments', lecturer_id=lecturer.user_id) }}" 
+                                       class="btn btn-sm btn-outline-secondary">View Assignments</a>
                                 </div>
                             </td>
                         </tr>

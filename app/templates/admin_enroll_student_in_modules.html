@@ -1,21 +1,56 @@
 {% extends "base.html" %}
 {% block title %}Enroll Student in Modules{% endblock %}
 {% block content %}
-<h1>Enroll {{ student.full_name }} in Modules</h1>
-{{ form.hidden_tag() }}
-    
-        {{ form.modules.label }}
-        {{ form.modules(class="form-control", multiple="multiple", size=10, **{'data-existing': existing_modules | tojson }) }}
-    
-    {{ form.submit(class="btn btn-primary") }}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card card-custom">
+                <div class="card-header card-header-custom">
+                    <h3 class="mb-0">Enroll {{ student.full_name }} in Modules</h3>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-info">
+                        <strong>Student:</strong> {{ student.full_name }} ({{ student.student_number }})
+                    </div>
+                    
+                    <form method="POST">
+                        {{ form.hidden_tag() }}
+                        
+                        <div class="mb-3">
+                            {{ form.modules.label(class="form-label") }}
+                            <div class="form-text">Hold Ctrl/Cmd to select multiple modules</div>
+                            {{ form.modules(class="form-select", size=8) }}
+                            {% if form.modules.errors %}
+                                <div class="text-danger">
+                                    {% for error in form.modules.errors %}
+                                        <small>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
 
-<script>
-    var select = document.querySelector('select[name="modules"]');
-    var existing = JSON.parse(select.dataset.existing);
-    for (var option of select.options) {
-        if (existing.includes(option.value)) {
-            option.selected = true;
-        }
-    }
-</script>
+                        {% if existing_modules %}
+                        <div class="mb-3">
+                            <label class="form-label">Currently Enrolled In:</label>
+                            <div class="alert alert-warning">
+                                {% for module_id in existing_modules %}
+                                    {% set module = Module.query.get(module_id) %}
+                                    {% if module %}
+                                        <span class="badge bg-primary me-1">{{ module.module_code }}</span>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <a href="{{ url_for('admin_list_users') }}" class="btn btn-secondary me-md-2">Cancel</a>
+                            {{ form.submit(class="btn btn-primary-custom") }}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}

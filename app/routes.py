@@ -220,7 +220,7 @@ def signup():
         hashed_password = generate_password_hash(form.password.data)
         
         user = User(
-            full_name=form.full_name.data,
+            full_name=form.full_name,
             email=form.email.data,
             password_hash=hashed_password,
             role=Role(form.role.data)
@@ -844,20 +844,30 @@ def admin_assign_lecturer(module_id):
         return redirect(url_for('admin_list_modules'))
     return render_template('admin_assign_lecturer.html', form=form, module=module)
 
+# FIXED: Enroll Students Route - Corrected form handling
 @app.route('/admin/enroll_students', methods=['GET', 'POST'])
 @login_required
 def admin_enroll_students():
     if current_user.role != Role.admin:
         flash('Access denied. Admin privileges required.', 'danger')
         return redirect(url_for('home'))
+    
     form = EnrollStudentsForm()
     form.module_id.choices = [(m.module_id, f"{m.module_code} - {m.module_name}") for m in Module.query.all()]
     form.student_ids.choices = [(s.user_id, f"{s.student_number} - {s.full_name}") for s in User.query.filter_by(role=Role.student).all()]
+    
     if form.validate_on_submit():
         module_id = form.module_id.data
-        selected_students = request.form.getlist('student_ids')  # Handle multiple
-        for student_id_str in selected_students:
-            student_id = int(student_id_str)
+        selected_students = form.student_ids.data  # FIXED: Use form data instead of request.form
+        
+        if not selected_students:
+            flash('Please select at least one student to enroll.', 'warning')
+            return render_template('admin_enroll_students.html', form=form)
+        
+        enrolled_count = 0
+        module = Module.query.get(module_id)
+        
+        for student_id in selected_students:
             existing = Enrollment.query.filter_by(student_id=student_id, module_id=module_id).first()
             if not existing:
                 enrollment = Enrollment(
@@ -865,9 +875,16 @@ def admin_enroll_students():
                     module_id=module_id
                 )
                 db.session.add(enrollment)
-        db.session.commit()
-        flash('Students enrolled successfully!', 'success')
+                enrolled_count += 1
+        
+        if enrolled_count > 0:
+            db.session.commit()
+            flash(f'Successfully enrolled {enrolled_count} student(s) in {module.module_code}!', 'success')
+        else:
+            flash('No new students were enrolled (they may already be enrolled in this module).', 'info')
+        
         return redirect(url_for('admin_list_modules'))
+    
     return render_template('admin_enroll_students.html', form=form)
 
 @app.route('/admin/assign_modules_to_lecturer/<int:lecturer_id>', methods=['GET', 'POST'])
@@ -883,9 +900,8 @@ def admin_assign_modules_to_lecturer(lecturer_id):
     form = AssignModulesForm()
     form.modules.choices = [(m.module_id, f"{m.module_code} - {m.module_name}") for m in Module.query.all()]
     if form.validate_on_submit():
-        selected_modules = request.form.getlist('modules')
-        for module_id_str in selected_modules:
-            module_id = int(module_id_str)
+        selected_modules = form.modules.data  # FIXED: Use form data instead of request.form
+        for module_id in selected_modules:
             existing = Assignment.query.filter_by(lecturer_id=lecturer_id, module_id=module_id).first()
             if not existing:
                 assignment = Assignment(lecturer_id=lecturer_id, module_id=module_id)
@@ -896,33 +912,68 @@ def admin_assign_modules_to_lecturer(lecturer_id):
     existing_modules = [str(a.module_id) for a in Assignment.query.filter_by(lecturer_id=lecturer_id).all()]
     return render_template('admin_assign_modules_to_lecturer.html', form=form, lecturer=lecturer, existing_modules=existing_modules)
 
+# FIXED: Enroll Student in Modules Route - Corrected form handling
 @app.route('/admin/enroll_student_in_modules/<int:student_id>', methods=['GET', 'POST'])
 @login_required
 def admin_enroll_student_in_modules(student_id):
     if current_user.role != Role.admin:
         flash('Access denied. Admin privileges required.', 'danger')
         return redirect(url_for('home'))
+    
     student = User.query.get_or_404(student_id)
     if student.role != Role.student:
         flash('Invalid student.', 'danger')
         return redirect(url_for('admin_list_users'))
+    
     form = EnrollModulesForm()
     form.modules.choices = [(m.module_id, f"{m.module_code} - {m.module_name}") for m in Module.query.all()]
+    
     if form.validate_on_submit():
-        selected_modules = request.form.getlist('modules')
-        for module_id_str in selected_modules:
-            module_id = int(module_id_str)
+        selected_modules = form.modules.data  # FIXED: Use form data instead of request.form
+        
+        if not selected_modules:
+            flash('Please select at least one module to enroll the student in.', 'warning')
+            return render_template('admin_enroll_student_in_modules.html', form=form, student=student, existing_modules=[])
+        
+        enrolled_count = 0
+        
+        for module_id in selected_modules:
             existing = Enrollment.query.filter_by(student_id=student_id, module_id=module_id).first()
             if not existing:
                 enrollment = Enrollment(student_id=student_id, module_id=module_id)
                 db.session.add(enrollment)
-        db.session.commit()
-        flash('Student enrolled in modules successfully!', 'success')
+                enrolled_count += 1
+        
+        if enrolled_count > 0:
+            db.session.commit()
+            flash(f'Successfully enrolled {student.full_name} in {enrolled_count} module(s)!', 'success')
+        else:
+            flash(f'{student.full_name} is already enrolled in all selected modules.', 'info')
+        
         return redirect(url_for('admin_list_users'))
+    
     existing_modules = [str(e.module_id) for e in Enrollment.query.filter_by(student_id=student_id).all()]
     return render_template('admin_enroll_student_in_modules.html', form=form, student=student, existing_modules=existing_modules)
 
-# System Oversight
+# FIXED: Student Enrollments Route - Include enrollment_date
+@app.route('/admin/student_enrollments/<int:student_id>', methods=['GET'])
+@login_required
+def admin_student_enrollments(student_id):
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    
+    student = User.query.get_or_404(student_id)
+    if student.role != Role.student:
+        flash('This user is not a student.', 'danger')
+        return redirect(url_for('admin_list_users'))
+    
+    enrollments = Enrollment.query.filter_by(student_id=student_id).all()
+    # Create a list of tuples with (module, enrollment) to include enrollment_date
+    module_enrollments = [(enrollment.module, enrollment) for enrollment in enrollments]
+    
+    return render_template('admin_student_enrollments.html', student=student, module_enrollments=module_enrollments)
+
 @app.route('/admin/view_attendance', methods=['GET', 'POST'])
 @login_required
 def admin_view_attendance():
@@ -1007,3 +1058,20 @@ def admin_analytics():
     ).join(Attendance.class_session).group_by('year', 'month').all()
     return render_template('admin_analytics.html', total_students=total_students, total_lecturers=total_lecturers,
                            total_classes=total_classes, avg_attendance=avg_attendance, trends=trends)
+
+@app.route('/admin/lecturer_assignments/<int:lecturer_id>', methods=['GET'])
+@login_required
+def admin_lecturer_assignments(lecturer_id):
+    if current_user.role != Role.admin:
+        flash('Access denied. Admin privileges required.', 'danger')
+        return redirect(url_for('home'))
+    
+    lecturer = User.query.get_or_404(lecturer_id)
+    if lecturer.role != Role.lecturer:
+        flash('This user is not a lecturer.', 'danger')
+        return redirect(url_for('admin_list_users'))
+    
+    assignments = Assignment.query.filter_by(lecturer_id=lecturer_id).all()
+    modules = [assignment.module for assignment in assignments]
+    
+    return render_template('admin_lecturer_assignments.html', lecturer=lecturer, modules=modules)

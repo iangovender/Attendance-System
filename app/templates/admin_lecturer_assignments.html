@@ -1,0 +1,32 @@
+{% extends "base.html" %}  <!-- Assuming you have a base.html template -->
+
+{% block content %}
+<h2>Assignments for Lecturer: {{ lecturer.full_name }} ({{ lecturer.username }})</h2>
+
+{% if modules %}
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Module Code</th>
+            <th>Module Name</th>
+            <th>Description</th>
+            <th>Assigned Date</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for module in modules %}
+        <tr>
+            <td>{{ module.module_code }}</td>
+            <td>{{ module.module_name }}</td>
+            <td>{{ module.description or 'N/A' }}</td>
+            <td>{{ module.assignments | selectattr('lecturer_id', 'equalto', lecturer.user_id) | first | attr('assigned_date') | default('N/A') }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>This lecturer is not assigned to any modules.</p>
+{% endif %}
+
+<a href="{{ url_for('admin_list_users') }}" class="btn btn-primary">Back to Users</a>
+{% endblock %}
