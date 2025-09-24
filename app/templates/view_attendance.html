@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <h2>View Attendance</h2>
+        <div class="card mt-4">
+            <div class="card-body">
+                <form method="POST" action="">
+                    {{ form.hidden_tag() }}
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            {{ form.class_id.label(class="form-label") }}
+                            {{ form.class_id(class="form-select") }}
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            {{ form.student_number.label(class="form-label") }}
+                            {{ form.student_number(class="form-control") }}
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            {{ form.date_from.label(class="form-label") }}
+                            {{ form.date_from(class="form-control", type="date") }}
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            {{ form.date_to.label(class="form-label") }}
+                            {{ form.date_to(class="form-control", type="date") }}
+                        </div>
+                    </div>
+                    <div class="d-grid">
+                        {{ form.submit(class="btn btn-primary") }}
+                    </div>
+                </form>
+            </div>
+        </div>
+        <div class="card mt-4">
+            <div class="card-header">
+                <h4>Attendance Records</h4>
+            </div>
+            <div class="card-body">
+                {% if attendances %}
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Class</th>
+                            <th>Status</th>
+                            <th>Timestamp</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for att in attendances %}
+                        <tr>
+                            <td>{{ att.student.full_name }} ({{ att.student.student_number }})</td>
+                            <td>{{ att.class_session.module.module_code }} - {{ att.class_session.class_type.value }} on {{ att.class_session.class_date }}</td>
+                            <td>{{ att.attendance_status.value }}</td>
+                            <td>{{ att.timestamp }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p>No attendance records found.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

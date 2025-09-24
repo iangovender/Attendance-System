@@ -1,0 +1,93 @@
+<!-- attendance_scanner.html - UPDATED -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <h2>Attendance Face Scanner</h2>
+        
+        <!-- Today's Classes Card -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h4>Today's Active Classes ({{ classes_data|length }})</h4>
+            </div>
+            <div class="card-body">
+                {% if classes_data %}
+                <div class="row">
+                    {% for class_data in classes_data %}
+                    {% set class = class_data.class_session %}
+                    <div class="col-md-6 mb-3">
+                        <div class="card h-100 {% if class_data.session_active %}border-success shadow-sm{% else %}border-primary{% endif %}">
+                            <div class="card-body">
+                                <h5 class="card-title">
+                                    {{ class.module.module_code }} - {{ class.module.module_name }}
+                                    {% if class_data.session_active %}
+                                    <span class="badge bg-success float-end pulse">Live Now</span>
+                                    {% else %}
+                                    <span class="badge bg-primary float-end">Upcoming</span>
+                                    {% endif %}
+                                </h5>
+                                <p class="card-text">
+                                    <strong>Type:</strong> {{ class.class_type.value|title }}<br>
+                                    <strong>Time:</strong> {{ class.start_time.strftime('%H:%M') }} - {{ class.end_time.strftime('%H:%M') }}<br>
+                                    <strong>Date:</strong> {{ class.class_date }}<br>
+                                    <strong>Location:</strong> {{ class.location or 'Not specified' }}
+                                </p>
+                                
+                                <div class="mb-3">
+                                    <small class="text-muted">
+                                        Enrolled Students: {{ class_data.enrollment_count }} | 
+                                        Facial Data Registered: {{ class_data.facial_data_count }} |
+                                        Attendance Marked: {{ class_data.attendance_count }}
+                                    </small>
+                                </div>
+                                
+                                <a href="{{ url_for('browser_face_scan', class_id=class.class_id) }}" class="btn {% if class_data.session_active %}btn-success{% else %}btn-primary{% endif %}">
+                                    <i class="bi bi-camera"></i> 
+                                    {% if class_data.session_active %}Start Scanner (Live){% else %}Prepare Scanner{% endif %}
+                                </a>
+                                <small class="{% if class_data.session_active %}text-success{% else %}text-primary{% endif %} d-block mt-1">
+                                    {% if class_data.session_active %}
+                                    <i class="bi bi-circle-fill"></i> Session active - scanner ready
+                                    {% else %}
+                                    <i class="bi bi-clock"></i> Starts at {{ class.start_time.strftime('%H:%M') }}
+                                    {% endif %}
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="bi bi-calendar-x display-1 text-muted"></i>
+                    <h5>No Active Classes Today</h5>
+                    <p class="text-muted">You don't have any active or upcoming classes scheduled for today.</p>
+                    <a href="{{ url_for('lecturer_calendar') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-calendar"></i> View Calendar
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .card {
+        transition: transform 0.2s ease-in-out;
+    }
+    .card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    .pulse {
+        animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+        100% { transform: scale(1); }
+    }
+</style>
+{% endblock %}

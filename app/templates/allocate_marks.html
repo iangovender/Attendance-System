@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <h2>Allocate Attendance Marks</h2>
+        <div class="card mt-4">
+            <div class="card-body">
+                <form method="POST" action="">
+                    {{ form.hidden_tag() }}
+                    <div class="mb-3">
+                        {{ form.module_id.label(class="form-label") }}
+                        {{ form.module_id(class="form-select") }}
+                    </div>
+                    <div class="d-grid">
+                        {{ form.submit(class="btn btn-primary") }}
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% if module %}
+        <div class="card mt-4">
+            <div class="card-header">
+                <h4>Marks for {{ module.module_code }} - {{ module.module_name }} (Total Sessions: {{ total_sessions }})</h4>
+            </div>
+            <div class="card-body">
+                {% if students_data %}
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Student Number</th>
+                            <th>Name</th>
+                            <th>Present</th>
+                            <th>Percentage</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for data in students_data %}
+                        <tr class="{% if data.warning %}table-danger{% endif %}">
+                            <td>{{ data.student_number }}</td>
+                            <td>{{ data.name }}</td>
+                            <td>{{ data.present }}</td>
+                            <td>{{ data.percent }}% {% if data.warning %}(Low Attendance Warning){% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p>No students enrolled or no sessions found.</p>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
