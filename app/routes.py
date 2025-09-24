@@ -173,15 +173,14 @@ def signup():
         if existing_user:
             flash('Email already registered. Please login instead.', 'danger')
             return redirect(url_for('login'))
-        
-        # Create new user
+
         hashed_password = generate_password_hash(form.password.data)
         
         user = User(
-            full_name=form.full_name,
-            email=form.email.data,
+            full_name=form.full_name.data,  
+            email=form.email.data,          
             password_hash=hashed_password,
-            role=Role(form.role.data)
+            role=Role(form.role.data)       
         )
         
         # Add student number if role is student
@@ -191,7 +190,7 @@ def signup():
             if existing_student:
                 flash('Student number already registered.', 'danger')
                 return render_template('signup.html', form=form)
-            user.student_number = form.student_number.data
+            user.student_number = form.student_number.data  
         
         db.session.add(user)
         db.session.commit()
